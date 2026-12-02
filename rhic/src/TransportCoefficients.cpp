@@ -9,7 +9,6 @@
 
 #include "../include/EquationOfState.h"
 #include "../include/TransportCoefficients.h"
-#include "../include/HydroPlus.h"
 
 #define HBARC 0.197326938
 
@@ -59,15 +58,6 @@ PRECISION baryonDiffusionCoefficientKinetic(PRECISION Cb, PRECISION T, PRECISION
     return Cb/T * rhob * (0.3333333 * HyCotangent - rhob*T/(e+p));
 }
 
-// compare to MUSIC
-PRECISION baryonDiffusionCoefficientTest(PRECISION T, PRECISION rhob, PRECISION alphaB){
-#ifndef EOS_TEST
-    return 0.2 * rhob / (alphaB * T);
-#else
-    return 3.0/16.0;
-#endif
-}
-
 // D. T. Son and A. O. Starinets, JHEP 03, 052 (2006).
 PRECISION baryonDiffusionCoefficientAdscft(PRECISION T, PRECISION rhob, PRECISION alphaB, PRECISION e, PRECISION p, PRECISION seq){
     PRECISION fac = rhob*T/(e+p);
@@ -76,12 +66,6 @@ PRECISION baryonDiffusionCoefficientAdscft(PRECISION T, PRECISION rhob, PRECISIO
     return fac * fac * T * seq * 2.0 * M_PI / (mub * mub);
 }
 
-// M. Stephanov and Y. Yin, Phys. Rev., D98(3):036006, 2018.
-PRECISION baryonDiffusionCoefficientHydroPlus(PRECISION T, PRECISION rhob, PRECISION alphaB, PRECISION e, PRECISION p, PRECISION seq){
-    PRECISION fac = rhob*T/(e+p);
-    
-    return fac * fac * T * seq / rhob / (1.2 * M_PI);
-}
 
 
 /**************************************************************************************************************************************************/

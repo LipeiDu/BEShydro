@@ -19,13 +19,7 @@ struct HydroParameters
 	int initializePimunuNavierStokes;
     int initializePiNavierStokes;
     int kappaType;
-    int gradientType;
-    int criticalSlowingDown;
     double cB;
-    double Tc;
-    double muc;
-    int criticalRelaxationTime;
-    double correlationLengthMax;
 };
 
 void loadHydroParameters(config_t *cfg, const char* configDirectory, void * params);

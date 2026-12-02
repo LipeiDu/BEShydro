@@ -21,9 +21,6 @@
 #include <omp.h>
 #endif
 
-const char *version = "";
-const char *address = "";
-
 void runHydro(void * latticeParams, void * initCondParams, void * hydroParams, const char *rootDirectory, const char *outputDir) {
 	run(latticeParams, initCondParams, hydroParams, rootDirectory, outputDir);
 }
@@ -44,11 +41,10 @@ int main(int argc, char **argv) {
 	struct InitialConditionParameters initCondParams;
 	struct HydroParameters hydroParams;
 
-	loadCommandLineArguments(argc, argv, &cli, version, address);
+	if (loadCommandLineArguments(argc, argv, &cli) != 0)
+		return 1;
 
-	char *rootDirectory = NULL;
-	size_t size;
-	rootDirectory = getcwd(rootDirectory,size);
+	char *rootDirectory = getcwd(NULL, 0);
     
     // show logo and copyright information
     displayLogo();
@@ -102,5 +98,6 @@ int main(int argc, char **argv) {
     printf("Hydro took %f seconds\n", sec);
 #endif
 
+	free(rootDirectory);
 	return 0;
 }

@@ -8,14 +8,14 @@
 #define DYNAMICALVARIABLES_H_
 
 /**************************************************************************************************************************************************/
-/* components: energy-momentun tensor, shear stress, bulk pressure, net baryon current, baryon diffusion current, slow modes
+/* components: energy-momentun tensor, shear stress, bulk pressure, net baryon current, baryon diffusion current
 /**************************************************************************************************************************************************/
 
 /*********************************************************/
 //Main switch//
 
-//#define PIMUNU
-//#define PI
+#define PIMUNU
+#define PI
 
 #define NBMU
 #define VMU
@@ -25,8 +25,6 @@
 
 //#define DYNAMICAL_SOURCE
 
-//#define HydroPlus
-//#define CRITICAL
 
 /**************************************************************************************************************************************************/
 /*********************************************************/
@@ -61,15 +59,6 @@
 #define NUMBER_PROPAGATED_VMU_COMPONENTS 4
 #endif
 
-/*********************************************************/
-//HydroPlus extra modes//
-
-#ifndef HydroPlus
-#define NUMBER_SLOW_MODES 0
-#else
-#define NUMBER_SLOW_MODES 3
-#endif
-
 /**************************************************************************************************************************************************/
 /*********************************************************/
 //Conservation variables//
@@ -86,7 +75,7 @@
 
 #define ALL_NUMBER_CONSERVED_VARIABLES (ALL_NUMBER_CONSERVATION_LAWS+ALL_NUMBER_DISSIPATIVE_CURRENTS)// T^\tau\mu + N^\tau + \pi^\tau\mu + \Pi + V^\mu
 
-#define NUMBER_ALL_EVOLVING_VARIABLES (ALL_NUMBER_CONSERVED_VARIABLES+NUMBER_SLOW_MODES)// T^\tau\mu + N^\tau + \pi^\tau\mu + \Pi + V^\mu + slow modes
+#define NUMBER_ALL_EVOLVING_VARIABLES ALL_NUMBER_CONSERVED_VARIABLES// T^\tau\mu + N^\tau + \pi^\tau\mu + \Pi + V^\mu
 
 
 /**************************************************************************************************************************************************/
@@ -104,7 +93,7 @@
 
 
 /**************************************************************************************************************************************************/
-/* conserved variables: energy momentum tensor, shear and bulk pressures, net baryon current, baryon diffusion current, slow modes
+/* conserved variables: energy momentum tensor, shear and bulk pressures, net baryon current, baryon diffusion current
 /**************************************************************************************************************************************************/
 
 typedef struct
@@ -137,12 +126,11 @@ typedef struct
     PRECISION *nby;
     PRECISION *nbn;
 #endif
-    PRECISION *phiQ[NUMBER_SLOW_MODES];// slow modes for Hydro+
 } CONSERVED_VARIABLES;
 
 
 /**************************************************************************************************************************************************/
-/* flow velocity, Equation of State table, slow modes, dynamical source terms
+/* flow velocity, Equation of State table, dynamical source terms
 /**************************************************************************************************************************************************/
 
 // flow velocity
@@ -172,12 +160,6 @@ typedef struct
     PRECISION *sigmaB;
 } BARYON_DIFFUSION_COEFF;
 
-// slow modes
-typedef struct
-{
-    PRECISION *phiQ[NUMBER_SLOW_MODES];
-} SLOW_MODES;
-
 // dynamical sources
 typedef struct
 {
@@ -192,10 +174,6 @@ typedef struct
 /**************************************************************************************************************************************************/
 /* instances
 /**************************************************************************************************************************************************/
-
-extern SLOW_MODES *eqPhiQ;  // Slow modes at equilibrium: updated, previous, intermediate values
-extern PRECISION *Qvec; // Q vectors of slow modes
-extern PRECISION *xieq; // correlation length
 
 extern CONSERVED_VARIABLES *q,*Q,*qS;
 extern FLUID_VELOCITY *u,*up,*uS;
@@ -212,7 +190,7 @@ extern EQUATION_OF_STATE *EOState;
 extern BARYON_DIFFUSION_COEFF *BaryDiffCoeff;
 
 /**************************************************************************************************************************************************/
-/* initialization and update energy momentum tensor, net baryon current and slow modes
+/* initialization and update energy momentum tensor, net baryon current
 /**************************************************************************************************************************************************/
 
 void setConservedVariables(double t, void * latticeParams);
@@ -229,13 +207,13 @@ void swapPrimaryVariables(PRECISION **arr1, PRECISION **arr2);
 /* Ghost cells
 /**************************************************************************************************************************************************/
 
-void setGhostCells(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq, SLOW_MODES *  const __restrict__ eqPhiQ);
+void setGhostCells(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq);
 
-void setGhostCellsKernelI(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq, SLOW_MODES *  const __restrict__ eqPhiQ);
+void setGhostCellsKernelI(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq);
 
-void setGhostCellsKernelJ(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq, SLOW_MODES *  const __restrict__ eqPhiQ);
+void setGhostCellsKernelJ(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq);
 
-void setGhostCellsKernelK(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq, SLOW_MODES *  const __restrict__ eqPhiQ);
+void setGhostCellsKernelK(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq);
 
 /**************************************************************************************************************************************************/
 /* column index and memory

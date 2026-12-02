@@ -488,7 +488,6 @@ void getPrimaryVariablesCombo(PRECISION e, PRECISION rhob, PRECISION * const __r
         }
     }
 #else // conformal EOS3
-#ifndef EOS_TEST
     PRECISION e0 = e*HBARC;
     PRECISION rhob0 = rhob;
     
@@ -571,11 +570,6 @@ void getPrimaryVariablesCombo(PRECISION e, PRECISION rhob, PRECISION * const __r
             PrimaryVariables[2] = InferredPrimaryVariable(e0, 39.8, 219.355, 10, 200, 0.2, 148580, EOState->alphab);
         }
     }
-#else
-    PrimaryVariables[0] = e/3.0;
-    PrimaryVariables[1] = e/rhob/3.0;
-    PrimaryVariables[2] = (PRECISION) log(27*M_PI*M_PI/16) + 4*log(rhob) - 3*log(e);
-#endif
 #endif
 #endif
 }
@@ -603,11 +597,7 @@ PRECISION chemicalPotentialOverT(PRECISION e, PRECISION rhob){
 #ifndef CONFORMAL_EOS
     return primaryVariablesEOS(e, rhob, EOState->alphab)*HBARC;
 #else
-#ifndef EOS_TEST
     return primaryVariablesConformalEOS(e, rhob, EOState->alphab)*HBARC;
-#else
-    return (PRECISION) log(27*M_PI*M_PI/16) + 4*log(rhob) - 3*log(e);
-#endif
 #endif
 #endif
 }
@@ -639,11 +629,7 @@ PRECISION effectiveTemperature(PRECISION e, PRECISION rhob) {
 #ifndef CONFORMAL_EOS
     return primaryVariablesEOS(e, fabs(rhob), EOState->Temperature);
 #else
-#ifndef EOS_TEST
     return primaryVariablesConformalEOS(e, fabs(rhob), EOState->Temperature);
-#else
-    return e/rhob/3.0;
-#endif
 #endif
 #endif
 }
@@ -757,7 +743,6 @@ PRECISION dPdE(PRECISION e, PRECISION rhob) {
 
 // dp/dT at fixed rhob
 PRECISION dPdT(PRECISION e, PRECISION rhob) {
-#ifndef EOS_TEST
     /*PRECISION e0 = e*HBARC;
     PRECISION delta_e = 0;
     if((0<=e0) && (e0<0.0036))
@@ -802,18 +787,11 @@ PRECISION dPdT(PRECISION e, PRECISION rhob) {
     
     return primaryVariablesEOS(e, rhob, EOState->dPdT)*HBARC;
     
-#else
-    return rhob;
-#endif
 }
 
 // chiB
 PRECISION chiB(PRECISION e, PRECISION rhob) {
-#ifndef EOS_TEST
     return primaryVariablesEOS(e, rhob, EOState->Chib)*HBARC;
-#else
-    return 16/M_PI/M_PI * pow(effectiveTemperature(e, rhob),2) * exp(chemicalPotentialOverT(e, rhob));
-#endif
 }
 
 

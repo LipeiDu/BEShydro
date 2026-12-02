@@ -13,7 +13,6 @@
 #include "../include/LatticeParameters.h"
 #include "../include/FullyDiscreteKurganovTadmorScheme.h"
 #include "../include/EquationOfState.h"
-#include "../include/HydroPlus.h"
 
 #define MAX_ITERS 1000
 
@@ -78,7 +77,7 @@ PRECISION energyDensityFromConservedVariables2(PRECISION ePrev, PRECISION M0, PR
 #endif
 }
 
-// designed for the case with baryon evolution, but no slow modes
+// designed for the case with baryon evolution
 PRECISION velocityFromConservedVariables(PRECISION M0, PRECISION Ms, PRECISION Pi, PRECISION N0, PRECISION vPrev) {
 
     PRECISION v0 = vPrev;
@@ -109,7 +108,7 @@ PRECISION velocityFromConservedVariables(PRECISION M0, PRECISION Ms, PRECISION P
     return v0;
 }
 
-// designed for the case with baryon evolution, but no slow modes
+// designed for the case with baryon evolution
 PRECISION utauFromConservedVariables(PRECISION M0, PRECISION Ms, PRECISION Pi, PRECISION N0, PRECISION utPrev) {
 
     PRECISION u0 = utPrev;
@@ -151,10 +150,10 @@ PRECISION utauFromConservedVariables(PRECISION M0, PRECISION Ms, PRECISION Pi, P
 }
 
 /**************************************************************************************************************************************************/
-/* calculate v, u^tau, non-Newton method, without slow modes
+/* calculate v, u^tau, non-Newton method
 /**************************************************************************************************************************************************/
 
-// designed for the case with baryon evolution, but no slow modes, not Newton method
+// designed for the case with baryon evolution, not Newton method
 PRECISION velocityIterationFromConservedVariables(PRECISION M0, PRECISION Ms, PRECISION Pi, PRECISION N0, PRECISION vPrev) {
     
     PRECISION vRelativeError = 10.0;
@@ -184,7 +183,7 @@ PRECISION velocityIterationFromConservedVariables(PRECISION M0, PRECISION Ms, PR
     return v0;
 }
 
-// designed for the case with baryon evolution, but no slow modes, not Newton method
+// designed for the case with baryon evolution, not Newton method
 PRECISION utauIterationFromConservedVariables(PRECISION M0, PRECISION Ms, PRECISION Pi, PRECISION N0, PRECISION utPrev) {
     
     PRECISION utRelativeError = 10.0;
@@ -215,144 +214,10 @@ PRECISION utauIterationFromConservedVariables(PRECISION M0, PRECISION Ms, PRECIS
 }
 
 /**************************************************************************************************************************************************/
-/* calculate v, u^tau, non Newton, with slow modes
-/**************************************************************************************************************************************************/
-
-// designed for the case with baryon evolution and slow modes
-void InferredVariablesVelocityIterationHydroPlus(PRECISION * const __restrict__ e, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ p, PRECISION * const __restrict__ T, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ seq, PRECISION * const __restrict__ v, PRECISION * const __restrict__ equiPhiQ, PRECISION M0, PRECISION Ms, PRECISION Pi, PRECISION N0, PRECISION vPrev, const PRECISION * const __restrict__ PhiQ)
-{
-    PRECISION vRelativeError = 10.0;
-    
-    PRECISION e0, rhob0, pPlus, peq, Teq, alphaBeq, muBeq, Seq, v0, equiPhiQ0[NUMBER_SLOW_MODES];
-    PRECISION deltaVariables[4];
-    
-    for(int j = 0; j < MAX_ITERS; ++j)
-    {
-       
-        e0 = M0 - vPrev * Ms;
-        rhob0 = N0 * sqrt(1 - vPrev * vPrev);
-        
-        // without contributions from the slow modes, from EOS
-        PRECISION PrimaryVariables[3];
-        
-        getPrimaryVariablesCombo(e0, rhob0, PrimaryVariables);
-        
-        peq = PrimaryVariables[0];
-        Teq = PrimaryVariables[1];
-        alphaBeq = PrimaryVariables[2];
-        muBeq = Teq * alphaBeq;
-        Seq = equilibriumEntropy(e0, rhob0, peq, Teq, alphaBeq);
-        
-        // include contributions from slow modes into p, T and alphaB
-        for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n)
-        {
-            equiPhiQ0[n] = equilibriumPhiQ(e0, rhob0, Teq, muBeq, Seq, Qvec[n]);
-        }
-        
-        pPlus = peq; // initialize p(+) as equilibrium value
-        
-        //getPressurePlusFromSlowModes(deltaVariables, &pPlus, equiPhiQ0, PhiQ, e0, rhob0, peq, Teq, alphaBeq, Seq);
-        
-        // recalculate the flow velocity, with p(+) from Hydro+
-        v0 = Ms/(M0 + pPlus + Pi);
-        
-        vRelativeError = fabs(v0 - vPrev)/(v0 + 1.e-10);
-        
-        if (vRelativeError < 1.e-6)
-            break;
-        
-        vPrev = v0;
-        
-        if(j == MAX_ITERS-1) printf("v = Maxiter.\t vPrev=%5e,\t M0=%5e,\t Ms =%5e,\t Pi=%5e,\t N0=%5e.\n",vPrev,M0,Ms,Pi,N0);
-    }
-    
-    // after iteration, update v, e, rhob, p, T, alphaB and eqPhiQ
-    *e = e0;
-    *rhob = rhob0;
-    *v = v0;
-    
-    *T = Teq;
-    *alphaB = alphaBeq;
-    *seq = Seq;
-    
-    *p = pPlus;
-
-    for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n)
-    {
-        equiPhiQ[n] = equiPhiQ0[n];
-    }
-}
-
-// designed for the case with baryon evolution and slow modes
-void InferredVariablesUtauIterationHydroPlus(PRECISION * const __restrict__ e, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ p, PRECISION * const __restrict__ T, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ seq, PRECISION * const __restrict__ ut, PRECISION * const __restrict__ equiPhiQ, PRECISION M0, PRECISION Ms, PRECISION Pi, PRECISION N0, PRECISION utPrev, const PRECISION * const __restrict__ PhiQ)
-{
-
-    PRECISION utRelativeError = 10.0;
-    
-    PRECISION e0, rhob0, pPlus, peq, Teq, alphaBeq, muBeq, Seq, ut0, equiPhiQ0[NUMBER_SLOW_MODES];
-    
-    for(int j = 0; j < MAX_ITERS; ++j)
-    {
-        e0 = M0 - Ms * sqrt(1 - 1 / (utPrev * utPrev));
-        rhob0 = N0/utPrev;
-        
-        // without contributions from the slow modes, from EOS
-        PRECISION PrimaryVariables[3];
-        
-        getPrimaryVariablesCombo(e0, rhob0, PrimaryVariables);
-        
-        peq = PrimaryVariables[0];
-        Teq = PrimaryVariables[1];
-        alphaBeq = PrimaryVariables[2];
-        muBeq = Teq * alphaBeq;
-        Seq = equilibriumEntropy(e0, rhob0, peq, Teq, alphaBeq);
-        
-        // include contributions from slow modes into p, T and alphaB
-        for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n)
-        {
-            equiPhiQ0[n] = equilibriumPhiQ(e0, rhob0, Teq, muBeq, Seq, Qvec[n]);
-        }
-        
-        pPlus = peq; // initialize p(+) as equilibrium value
-        
-        //getPressurePlusFromSlowModes(&pPlus, equiPhiQ0, PhiQ, e0, rhob0, peq, Teq, alphaBeq, Seq);
-        
-        // recalculate the flow velocity, with p(+) from Hydro+
-        ut0 = sqrt((M0 + pPlus + Pi)/(e0 + pPlus + Pi));
-        
-        utRelativeError = fabs(ut0 - utPrev)/(ut0 + 1.e-10);
-        
-        if (utRelativeError < 1.e-4)
-            break;
-        
-        utPrev = ut0;
-        
-        if(j == MAX_ITERS-1) printf("ut = Maxiter.\t vPrev=%5e,\t M0=%5e,\t Ms =%5e,\t Pi=%5e,\t N0=%5e.\n",utPrev,M0,Ms,Pi,N0);
-    }
-    
-    
-    // after iteration, update ut, e, rhob, p, T, alphaB and eqPhiQ
-    *e = e0;
-    *rhob = rhob0;
-    *ut = ut0;
-    
-    *T = Teq;
-    *alphaB = alphaBeq;
-    *seq = Seq;
-    
-    *p = pPlus;
-    
-    for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n)
-    {
-        equiPhiQ[n] = equiPhiQ0[n];
-    }
-}
-
-/**************************************************************************************************************************************************/
 /* calculate primary variables u^\mu, e, rhob and pressure etc., from T^\tau^mu N^\tau and dissipative components
 /**************************************************************************************************************************************************/
 
-void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, PRECISION ePrev, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, PRECISION utPrev, PRECISION * const __restrict__ ut, PRECISION * const __restrict__ ux, PRECISION * const __restrict__ uy, PRECISION * const __restrict__ un, PRECISION rhobPrev, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ T, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ seq, PRECISION * const __restrict__ equiPhiQ) {
+void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, PRECISION ePrev, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, PRECISION utPrev, PRECISION * const __restrict__ ut, PRECISION * const __restrict__ ux, PRECISION * const __restrict__ uy, PRECISION * const __restrict__ un, PRECISION rhobPrev, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ T, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ seq) {
     
 	PRECISION ttt = q[0];
 	PRECISION ttx = q[1];
@@ -389,19 +254,6 @@ void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, P
     PRECISION nbx = 0;
     PRECISION nby = 0;
     PRECISION nbn = 0;
-#endif
-#ifdef HydroPlus
-    PRECISION PhiQ[NUMBER_SLOW_MODES];
-    for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n)
-    {
-        PhiQ[n]= q[ALL_NUMBER_CONSERVED_VARIABLES+n];
-    }
-#else
-    PRECISION PhiQ[NUMBER_SLOW_MODES];
-    for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n)
-    {
-        PhiQ[n]= 0;
-    }
 #endif
     
 	PRECISION M0 = ttt - pitt;
@@ -451,12 +303,11 @@ void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, P
     *seq = equilibriumEntropy(*e, 0.0, *p, *T, 0.0);
     
     //**************************************************************************
-    // SECTION II: baryon evolution is on, but no Hydro+
+    // SECTION II: baryon evolution is on
     //**************************************************************************
     
 #else // RootSolver_with_Baryon
 
-#ifndef HydroPlus // HydroPlus
 
     //**************************** Newton method ****************************
 #ifdef Method_Newton
@@ -603,50 +454,6 @@ void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, P
     
 #endif
     
-#else // HydroPlus
-    
-    //**************************************************************************
-    // SECTION III: baryon evolution is on, slow modes are evolved
-    //**************************************************************************
-    // Note: the root sloving routine below, which is not Newton's method, is adapted from a version of MUSIC
-    
-    // STEP I: setup
-
-    PRECISION vPrev = sqrt(1-1/(utPrev*utPrev));
-    
-    PRECISION v = 0;
-    
-    // STEP II: update v or utau, and then calculate e, rhob and p with contributions from slow modes
-    
-    InferredVariablesVelocityIterationHydroPlus(e, rhob, p, T, alphaB, seq, &v, equiPhiQ, M0, Ms, Pi, N0, vPrev, PhiQ);
-    
-    if (isnan(v))
-    {
-        printf("v = nan.\t vPrev=%5e,\t ePrev=%5e,\t M0=%5e,\t Ms=%5e,\t Pi=%5e,\t rhobPrev=%5e,\t N0=%5e.\n",vPrev,ePrev,M0,Ms,Pi,rhobPrev,N0);
-    }
-    
-    if(v < 0.563624 && v >= 0){
-        *ut  = 1/sqrt(1 - v * v);
-    }
-    else
-    {
-        InferredVariablesUtauIterationHydroPlus(e, rhob, p, T, alphaB, seq, ut, equiPhiQ, M0, Ms, Pi, N0, utPrev, PhiQ);
-        if (isnan(*ut))
-        {
-            printf("ut = nan.\t utPrev=%5e,\t ePrev=%5e,\t M0=%5e,\t Ms=%5e,\t Pi=%5e,\t rhobPrev=%5e,\t N0=%5e.\n",utPrev,ePrev,M0,Ms,Pi,rhobPrev,N0);
-        }
-    }
-    
-    // STEP III: with updated pressure(+), update ux, uy, un
-    
-    PRECISION P  = *p + Pi;
-    PRECISION ufac = (*ut)/(M0 + P);
-    
-    *ux = ufac * M1;
-    *uy = ufac * M2;
-    *un = ufac * M3;
-    
-#endif // HydroPlus
 #endif // RootSolver_with_Baryon
 }
 
@@ -655,7 +462,7 @@ void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, P
 /* kernel for setting primary variables
 /**************************************************************************************************************************************************/
 
-void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, const FLUID_VELOCITY * const __restrict__ uPrev, FLUID_VELOCITY * const __restrict__ u, PRECISION t, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq, SLOW_MODES *  const __restrict__ eqPhiQ) {
+void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, const FLUID_VELOCITY * const __restrict__ uPrev, FLUID_VELOCITY * const __restrict__ u, PRECISION t, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq) {
     
     struct LatticeParameters * lattice = (struct LatticeParameters *) latticeParams;
     
@@ -676,7 +483,7 @@ void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q
                 int s = columnMajorLinearIndex(i, j, k, ncx, ncy);
                 
                 //**************************************************************************
-                // updated Tmunu, Nbmu, shear and bulk pressure, slow modes
+                // updated Tmunu, Nbmu, shear and bulk pressure
                 //**************************************************************************
                 
                 PRECISION q_s[NUMBER_ALL_EVOLVING_VARIABLES];
@@ -709,29 +516,21 @@ void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q
                 q_s[NUMBER_CONSERVED_VARIABLES+3] = q->nby[s];
                 q_s[NUMBER_CONSERVED_VARIABLES+4] = q->nbn[s];
 #endif
-#ifdef HydroPlus
-                for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n)
-                {
-                    q_s[ALL_NUMBER_CONSERVED_VARIABLES+n] = q->phiQ[n][s];
-                }
-#endif
             
                 // old flow velocity
                 PRECISION ut_s = uPrev->ut[s];
                 
                 //**************************************************************************
-                // _e, _rhob, _p, _alphaB and _equiPhiQ etc will have updated values.
+                // _e, _rhob, _p, _alphaB etc. will have updated values.
                 //**************************************************************************
                 
                 PRECISION _e,_rhob,_p,_T,_alphaB,_ut,_ux,_uy,_un,_seq;
-                PRECISION _equiPhiQ[NUMBER_SLOW_MODES];
                 
-                getInferredVariables(t,q_s,e[s],&_e,&_p,ut_s,&_ut,&_ux,&_uy,&_un,rhob[s],&_rhob,&_T,&_alphaB,&_seq,_equiPhiQ);
+                getInferredVariables(t,q_s,e[s],&_e,&_p,ut_s,&_ut,&_ux,&_uy,&_un,rhob[s],&_rhob,&_T,&_alphaB,&_seq);
                 
                 //**************************************************************************
                 // pass the updated value to external arries
                 //**************************************************************************
-                // NOTES: T, alphaB and seq have no contributions from slow modes even when hydro+ is on, but pressure will have.
 #ifdef VMU                
                 if (rhob[s]<=1.e-2){
 
@@ -754,12 +553,6 @@ void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q
 
 #ifdef NBMU
                 alphaB[s] = _alphaB;
-#endif
-#ifdef HydroPlus
-                for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n)
-                {
-                    eqPhiQ->phiQ[n][s] = _equiPhiQ[n];
-                }
 #endif
             }
         }

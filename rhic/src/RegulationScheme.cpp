@@ -106,50 +106,6 @@ void regulateDissipativeCurrents(PRECISION t, const CONSERVED_VARIABLES * const 
                 //===================================================
                 // regulation factors
                 //===================================================
-#ifdef Regulation_OLD
-                //***************************************************
-                // method 1
-#ifdef PIMUNU
-                PRECISION pimumu = pitt - pixx - piyy - pinn*t2; // trace of shear stress
-                PRECISION piu0 = -(pitn*t2*un) + pitt*ut - pitx*ux - pity*uy;
-                PRECISION piu1 = -(pixn*t2*un) + pitx*ut - pixx*ux - pixy*uy;
-                PRECISION piu2 = -(piyn*t2*un) + pity*ut - pixy*ux - piyy*uy;
-                PRECISION piu3 = -(pinn*t2*un) + pitn*ut - pixn*ux - piyn*uy;
-                
-                PRECISION a1 = spipi/rhomax/normShear;
-                PRECISION a2 = pimumu/xi0/rhomax/spipi;
-                PRECISION a3 = piu0/xi0/rhomax/spipi;
-                PRECISION a4 = piu1/xi0/rhomax/spipi;
-                PRECISION a5 = piu2/xi0/rhomax/spipi;
-                PRECISION a6 = piu3/xi0/rhomax/spipi;
-                
-                PRECISION a12 = fmax(a1,a2);
-                PRECISION a34 = fmax(a3,a4);
-                PRECISION a56 = fmax(a5,a6);
-                PRECISION a3456 = fmax(a34,a56);
-                PRECISION rho_pi = fmax(a12,a3456);
-                
-                if(fabs(rho_pi)>1.e-7) facpi = tanh(rho_pi)/rho_pi;
-                if(isnan(facpi))   printf("found facpi Nan\n");
-#endif
-#ifdef PI
-                PRECISION rho_Pi = 1.732*fabs(Pi)/rhomax/normBulk;
-
-                if(fabs(rho_Pi)>1.e-7) facPi = tanh(rho_Pi)/rho_Pi;
-                if(isnan(facPi))  printf("found facPi Nan\n");
-#endif
-#ifdef VMU
-                PRECISION nbu = nbt*ut - nbx*ux - nby*uy - nbn*t2*un;
-                PRECISION b1 = snbnb/rhomax/normBaryon;
-                PRECISION b2 = nbu/xi0/rhomax/snbnb;
-                PRECISION rho_n = fmax(b1,b2);
-
-                if(fabs(rho_n)>1.e-7) facn = tanh(rho_n)/rho_n;
-                if(isnan(facn)) printf("found facn Nan\n");
-#endif
-                //***************************************************
-                // method 2
-#else
                 PRECISION factorShear = chi0 * (1./(exp(-(e[s]*hbarc - epsilon0)/reg_width) + 1.) - 1./(exp(epsilon0/reg_width) + 1.));
                 PRECISION factorBulk = factorShear;
                 PRECISION factorBaryon = factorShear;
@@ -166,7 +122,6 @@ void regulateDissipativeCurrents(PRECISION t, const CONSERVED_VARIABLES * const 
                 
                 if(r_n>rmax_n) facn = rmax_n/r_n;
                 if(isnan(facn))   printf("found facn Nan\n");
-#endif
                 
                 //===================================================
                 // regulating dissipative components

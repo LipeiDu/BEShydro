@@ -12,7 +12,6 @@
 #include "../include/PrimaryVariables.h"
 #include "../include/FullyDiscreteKurganovTadmorScheme.h"
 #include "../include/EquationOfState.h"
-#include "../include/HydroPlus.h"
 
 
 #ifdef _OPENMP
@@ -41,11 +40,6 @@ BARYON_DIFFUSION_COEFF *BaryDiffCoeff;
 
 DYNAMICAL_SOURCES *Source;
 
-PRECISION *Qvec; // Q vectors of slow modes
-
-SLOW_MODES *eqPhiQ; // Slow modes at equilibrium
-
-PRECISION *xieq; // correlation length
 
 
 /**************************************************************************************************************************************************/
@@ -143,9 +137,6 @@ void allocateHostMemory(int len) {
     q->nby = (PRECISION *)calloc(len, bytes);
     q->nbn = (PRECISION *)calloc(len, bytes);
 #endif
-    for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n){
-        q->phiQ[n]  = (PRECISION *)calloc(len, bytes);
-    }
 
 	// upated variables at the n+1 time step
 	Q = (CONSERVED_VARIABLES *)calloc(1, sizeof(CONSERVED_VARIABLES));
@@ -177,9 +168,6 @@ void allocateHostMemory(int len) {
     Q->nby = (PRECISION *)calloc(len, bytes);
     Q->nbn = (PRECISION *)calloc(len, bytes);
 #endif
-    for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n){
-        Q->phiQ[n]  = (PRECISION *)calloc(len, bytes);
-    }
 
 	// updated variables at the intermediate time step
 	qS = (CONSERVED_VARIABLES *)calloc(1, sizeof(CONSERVED_VARIABLES));
@@ -211,9 +199,6 @@ void allocateHostMemory(int len) {
     qS->nby = (PRECISION *)calloc(len, bytes);
     qS->nbn = (PRECISION *)calloc(len, bytes);
 #endif
-    for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n){
-        qS->phiQ[n]  = (PRECISION *)calloc(len, bytes);
-    }
     
     //=======================================================================
     // dynamical sources and Equation of State
@@ -249,18 +234,6 @@ void allocateHostMemory(int len) {
     // Slow modes at equilibrium
     //=======================================================================
     
-#ifdef HydroPlus
-    Qvec = (PRECISION *)calloc(NUMBER_SLOW_MODES, bytes);
-    
-    eqPhiQ  = (SLOW_MODES *)calloc(1, sizeof(SLOW_MODES));
-    
-    for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n){
-        eqPhiQ->phiQ[n]  = (PRECISION *)calloc(len, bytes);
-    }
-#endif
-#ifdef CRITICAL
-    xieq = (PRECISION *)calloc(8686, bytes);
-#endif
 }
 
 
@@ -363,14 +336,14 @@ void setConservedVariables(double t, void * latticeParams) {
 /* set values for ghost cells
 /**************************************************************************************************************************************************/
 
-void setGhostCells(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq, SLOW_MODES *  const __restrict__ eqPhiQ)
+void setGhostCells(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq)
 {
-	setGhostCellsKernelI(q,e,p,u,latticeParams,rhob,alphaB,T,seq,eqPhiQ);
-	setGhostCellsKernelJ(q,e,p,u,latticeParams,rhob,alphaB,T,seq,eqPhiQ);
-	setGhostCellsKernelK(q,e,p,u,latticeParams,rhob,alphaB,T,seq,eqPhiQ);
+	setGhostCellsKernelI(q,e,p,u,latticeParams,rhob,alphaB,T,seq);
+	setGhostCellsKernelJ(q,e,p,u,latticeParams,rhob,alphaB,T,seq);
+	setGhostCellsKernelK(q,e,p,u,latticeParams,rhob,alphaB,T,seq);
 }
 
-void setGhostCellVars(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, int s, int sBC, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq, SLOW_MODES *  const __restrict__ eqPhiQ)
+void setGhostCellVars(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, int s, int sBC, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq)
 {
     e[s] = e[sBC];
     p[s] = p[sBC];
@@ -412,15 +385,9 @@ void setGhostCellVars(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * co
     q->nbn[s] = q->nbn[sBC];
 #endif
     
-#ifdef HydroPlus
-    for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n){
-        eqPhiQ->phiQ[n][s] = eqPhiQ->phiQ[n][sBC];
-        q->phiQ[n][s] = q->phiQ[n][sBC];
-    }
-#endif
 }
 
-void setGhostCellsKernelI(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq, SLOW_MODES *  const __restrict__ eqPhiQ)
+void setGhostCellsKernelI(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq)
 {
 	struct LatticeParameters * lattice = (struct LatticeParameters *) latticeParams;
 
@@ -430,28 +397,27 @@ void setGhostCellsKernelI(CONSERVED_VARIABLES * const __restrict__ q, PRECISION 
 	ncy = lattice->numComputationalLatticePointsY;
 	ncz = lattice->numComputationalLatticePointsRapidity;
 
-	int iBC,s,sBC;
     
 #pragma omp parallel for
 	for(int j = 2; j < ncy; ++j) {
 		for(int k = 2; k < ncz; ++k) {
-			iBC = 2;
+			int iBC = 2;
 			for (int i = 0; i <= 1; ++i) {
-				s = columnMajorLinearIndex(i, j, k, ncx, ncy);
-				sBC = columnMajorLinearIndex(iBC, j, k, ncx, ncy);
-				setGhostCellVars(q,e,p,u,s,sBC,rhob,alphaB,T,seq,eqPhiQ);
+				int s = columnMajorLinearIndex(i, j, k, ncx, ncy);
+				int sBC = columnMajorLinearIndex(iBC, j, k, ncx, ncy);
+				setGhostCellVars(q,e,p,u,s,sBC,rhob,alphaB,T,seq);
 			}
 			iBC = nx + 1;
 			for (int i = nx + 2; i <= nx + 3; ++i) {
-				s = columnMajorLinearIndex(i, j, k, ncx, ncy);
-				sBC = columnMajorLinearIndex(iBC, j, k, ncx, ncy);
-				setGhostCellVars(q,e,p,u,s,sBC,rhob,alphaB,T,seq,eqPhiQ);
+				int s = columnMajorLinearIndex(i, j, k, ncx, ncy);
+				int sBC = columnMajorLinearIndex(iBC, j, k, ncx, ncy);
+				setGhostCellVars(q,e,p,u,s,sBC,rhob,alphaB,T,seq);
 			}
 		}
 	}
 }
 
-void setGhostCellsKernelJ(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq, SLOW_MODES *  const __restrict__ eqPhiQ)
+void setGhostCellsKernelJ(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq)
 {
 	struct LatticeParameters * lattice = (struct LatticeParameters *) latticeParams;
 
@@ -461,22 +427,21 @@ void setGhostCellsKernelJ(CONSERVED_VARIABLES * const __restrict__ q, PRECISION 
 	ncy = lattice->numComputationalLatticePointsY;
 	ncz = lattice->numComputationalLatticePointsRapidity;
 
-	int jBC,s,sBC;
     
 #pragma omp parallel for
 	for(int i = 2; i < ncx; ++i) {
 		for(int k = 2; k < ncz; ++k) {
-			jBC = 2;
+			int jBC = 2;
 			for (int j = 0; j <= 1; ++j) {
-				s = columnMajorLinearIndex(i, j, k, ncx, ncy);
-				sBC = columnMajorLinearIndex(i, jBC, k, ncx, ncy);
-				setGhostCellVars(q,e,p,u,s,sBC,rhob,alphaB,T,seq,eqPhiQ);
+				int s = columnMajorLinearIndex(i, j, k, ncx, ncy);
+				int sBC = columnMajorLinearIndex(i, jBC, k, ncx, ncy);
+				setGhostCellVars(q,e,p,u,s,sBC,rhob,alphaB,T,seq);
 			}
 			jBC = ny + 1;
 			for (int j = ny + 2; j <= ny + 3; ++j) {
-				s = columnMajorLinearIndex(i, j, k, ncx, ncy);
-				sBC = columnMajorLinearIndex(i, jBC, k, ncx, ncy);
-				setGhostCellVars(q,e,p,u,s,sBC,rhob,alphaB,T,seq,eqPhiQ);
+				int s = columnMajorLinearIndex(i, j, k, ncx, ncy);
+				int sBC = columnMajorLinearIndex(i, jBC, k, ncx, ncy);
+				setGhostCellVars(q,e,p,u,s,sBC,rhob,alphaB,T,seq);
 			}
 		}
 	}
@@ -485,8 +450,7 @@ void setGhostCellsKernelJ(CONSERVED_VARIABLES * const __restrict__ q, PRECISION 
 void setGhostCellsKernelK(CONSERVED_VARIABLES * const __restrict__ q,
 PRECISION * const __restrict__ e, PRECISION * const __restrict__ p,
 FLUID_VELOCITY * const __restrict__ u, void * latticeParams,
-PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq,
-SLOW_MODES *  const __restrict__ eqPhiQ)
+PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq)
 {
 	struct LatticeParameters * lattice = (struct LatticeParameters *) latticeParams;
 
@@ -495,22 +459,21 @@ SLOW_MODES *  const __restrict__ eqPhiQ)
 	ncx = lattice->numComputationalLatticePointsX;
 	ncy = lattice->numComputationalLatticePointsY;
 
-	int kBC,s,sBC;
     
 #pragma omp parallel for
 	for(int i = 2; i < ncx; ++i) {
 		for(int j = 2; j < ncy; ++j) {
-			kBC = 2;
+			int kBC = 2;
 			for (int k = 0; k <= 1; ++k) {
-				s = columnMajorLinearIndex(i, j, k, ncx, ncy);
-				sBC = columnMajorLinearIndex(i, j, kBC, ncx, ncy);
-				setGhostCellVars(q,e,p,u,s,sBC,rhob,alphaB,T,seq,eqPhiQ);
+				int s = columnMajorLinearIndex(i, j, k, ncx, ncy);
+				int sBC = columnMajorLinearIndex(i, j, kBC, ncx, ncy);
+				setGhostCellVars(q,e,p,u,s,sBC,rhob,alphaB,T,seq);
 			}
 			kBC = nz + 1;
 			for (int k = nz + 2; k <= nz + 3; ++k) {
-				s = columnMajorLinearIndex(i, j, k, ncx, ncy);
-				sBC = columnMajorLinearIndex(i, j, kBC, ncx, ncy);
-				setGhostCellVars(q,e,p,u,s,sBC,rhob,alphaB,T,seq,eqPhiQ);
+				int s = columnMajorLinearIndex(i, j, k, ncx, ncy);
+				int sBC = columnMajorLinearIndex(i, j, kBC, ncx, ncy);
+				setGhostCellVars(q,e,p,u,s,sBC,rhob,alphaB,T,seq);
 			}
 		}
 	}
@@ -595,16 +558,6 @@ void freeHostMemory() {
 	free(u->uy);
 	free(u->un);
     
-#ifdef HydroPlus
-    free(Qvec);
-    for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n){
-        free(eqPhiQ->phiQ[n]);
-    }
-    free(eqPhiQ);
-#endif
-#ifdef CRITICAL
-    free(xieq);
-#endif
 
 	free(q->ttt);
 	free(q->ttx);

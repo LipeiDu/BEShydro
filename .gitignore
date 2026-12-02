@@ -1,12 +1,15 @@
-output
-build
-scripts
-*.o
-*.out
-*.~
-*.*~
-tags
+# build products
+build/
 beshydro
-.DS_Store
-configs/
+*.o
+
+# run products
+output/
 results/
+configs/
+
+# editor / OS cruft
+*~
+*.swp
+.DS_Store
+tags

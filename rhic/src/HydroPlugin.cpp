@@ -27,15 +27,11 @@
 #include "../include/EquationOfState.h"
 #include "../include/TransportCoefficients.h"
 
-#include "../include/ToyJetClass.h"
-#include "../include/HydroPlus.h"
 #include "../include/DynamicalSources.h"
-#include "../include/HydroAnalysis.h"
 
 #define FREQ 100 //write output to file every FREQ timesteps
 #define FOFREQ 10 //call freezeout surface finder every FOFREQ timesteps
 #define FOTEST 0 //if true, freezeout surface file is written with proper times rounded (down) to step size
-#define JET 0 // 0 to turn off jet evolution, 1 to turn it on
 
 /**************************************************************************************************************************************************/
 /* choose dynamical quantities to output
@@ -79,14 +75,6 @@ void outputDynamicalQuantities(double t, const char *outputDir, void * latticePa
   output(q->nbn, t, outputDir, "nbn", latticeParams);
   outputPhaseDiagram(alphaB, T, t, outputDir, "muBT", latticeParams);
   #endif
-  #ifdef HydroPlus
-  //output(q->phiQ[0], t, outputDir, "phiQ0", latticeParams);
-  //output(q->phiQ[1], t, outputDir, "phiQ1", latticeParams);
-  //output(q->phiQ[2], t, outputDir, "phiQ2", latticeParams);
-  //output(eqPhiQ->phiQ[0], t, outputDir, "eqPhiQ0", latticeParams);
-  //output(eqPhiQ->phiQ[1], t, outputDir, "eqPhiQ1", latticeParams);
-  //output(eqPhiQ->phiQ[2], t, outputDir, "eqPhiQ2", latticeParams);
-  #endif
 }
 
 /**************************************************************************************************************************************************/
@@ -120,9 +108,6 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   double dz = lattice->latticeSpacingRapidity;
   double e0 = initCond->initialEnergyDensity;
     
-  double Tc = hydro->Tc;
-  double muc = hydro->muc;
-  double correlationLengthMax = hydro->correlationLengthMax;
     
   int initialConditionType = initCond->initialConditionType;
   int numberOfSourceFiles = initCond->numberOfSourceFiles;
@@ -144,35 +129,8 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   // Read in the table of Equation of State with baryon
   //getEquationOfStateTable();
   getEquationOfStateTableNEOS();
-  //testEOS();
   // baryon diffusion coefficients table
   getBaryonDiffusionCoefficientTable();
-  // read in the parameterized correlation length xi(T, muB)
-  getCorrelationLengthTable();
-  testCorreLength(correlationLengthMax, muc);
-
-  //************************************************************************************\
-  //* Jet initialization
-  //************************************************************************************/
-  
-  jetParton parton;
-
-  if (JET)
-  {
-    //declare a jet parton instance
-    printf("initializing jet parton at center of grid with momentum in y direction \n");
-    //initialize four momenta and position to zero
-    for (int ip = 0; ip < 4; ip++)
-    {
-      parton.momentum[ip] = 0.0;
-      parton.position[ip] = 0.0;
-    }
-    // initialize jet at center of coordinate grid with momenta along y direction
-    parton.mass = 1;
-    parton.position[0] = t0; //same as hydro start time
-    parton.momentum[0] = 12.0; //nonzero p^tau
-    parton.momentum[2] = 10.0; //nonzero p^y
-  }
 
   //************************************************************************************\
   //* initialize cornelius for freezeout surface finding
@@ -180,8 +138,8 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
     
   //see example_4d() in example_cornelius
   //this works only for full 3+1 d simulation? need to find a way to generalize to n+1 d
-  int dim;
-  double *lattice_spacing;
+  int dim = 0;
+  double *lattice_spacing = NULL;
   if ((nx > 1) && (ny > 1) && (nz > 1))
   {
     dim = 4;
@@ -238,10 +196,8 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   setInitialConditions(latticeParams, initCondParams, hydroParams, rootDirectory);
   // Calculate conserved quantities
   setConservedVariables(t, latticeParams);
-  // Slow modes for Hydro+
-  setInitialConditionSlowModes(latticeParams, hydroParams);
   // Impose boundary conditions with ghost cells
-  setGhostCells(q,e,p,u,latticeParams,rhob,alphaB,T,seq,eqPhiQ);
+  setGhostCells(q,e,p,u,latticeParams,rhob,alphaB,T,seq);
 
   //************************************************************************************\
   //* Evolve the system in time
@@ -260,14 +216,6 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   int accumulator1 = 0;
   int accumulator2 = 0;
   
-  FILE *fpan1, *fpan2, *fpan3;
-  char fname1[255], fname2[255], fname3[255];
-  sprintf(fname1, "%s/AnalysisData1.dat", outputDir);
-  sprintf(fname2, "%s/AnalysisData2.dat", outputDir);
-  sprintf(fname3, "%s/AnalysisData3.dat", outputDir);
-  fpan1=fopen(fname1, "w");
-  fpan2=fopen(fname2, "w");
-  fpan3=fopen(fname3, "w");
     
   //************************************************************************************\
   //* loop over time steps
@@ -278,9 +226,6 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   for (int n = 1; n <= nt+1; ++n)
   {
     
-    //outputAnalysisa(n, t, fpan1, fpan2, fpan3, latticeParams, hydroParams);
-      outputAnalysis3D(n, t, fpan1, fpan2, fpan3, latticeParams, hydroParams);
-    //outputBaryonCP(t, outputDir, latticeParams);
       
     // copy variables back to host and write to disk
     if ((n-1) % FREQ == 0)
@@ -288,7 +233,6 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
       printf("n = %d:%d (t = %.3f),\t (e, p) = (%.3f, %.3f) [fm^-4],\t (rhob = %.3f ),\t (T = %.3f [GeV]),\n",
       n - 1, nt, t, e[sctr], p[sctr], rhob[sctr], effectiveTemperature(e[sctr], rhob[sctr]) * hbarc);
       outputDynamicalQuantities(t, outputDir, latticeParams);
-      //outputHydroPlus(t, outputDir, latticeParams);
     }
 
     //************************************************************************************\
@@ -313,7 +257,7 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
     if (n <= FOFREQ) start = 2;
     else start = 0;
 
-    if (nFO == FOFREQ - 1) //call the freezeout finder should this be put before the values are set?
+    if (dim > 0 && nFO == FOFREQ - 1) // freeze-out finder only works in 2+1D and 3+1D
         callFOFinder(dim, start, nx, ny, nz, n, t0, dt, t, dx, dy, dz, lattice_spacing, freezeoutEnergyDensity, hyperCube4D, hyperCube3D, energy_density_evoution, hydrodynamic_evoution, freezeoutSurfaceFile, fo_surf, FOFREQ);
     
     //if all cells are below freezeout temperature end hydro
@@ -333,19 +277,6 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
 
     t1 = std::clock();
 
-    //=======================================================
-    //*  JET evolution
-    //=======================================================
-    if (JET)
-    {
-      //get the local fluid velocity and energy density/temperature and evolve jet momentum
-      parton.energyLoss(nx, ny, nz, dt, dx, dy, dz, u->ut, u->ux, u->uy, u->un, e, rhob);
-      //evolve the jet parton position
-      parton.updatePosition(dt);
-      //set hydro source terms
-      setDynamicalSources(latticeParams, initCondParams, parton.dp_dtau, parton.position);
-    }
-    
     //=======================================================
     //*  dynamical sources
     //=======================================================
@@ -380,9 +311,6 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
     
   printf("Average time/step: %.3f ms\n",totalTime/((double)nsteps));
     
-  fclose(fpan1);
-  fclose(fpan2);
-  fclose(fpan3);
   //************************************************************************************\
   //* Deallocate memory
   //************************************************************************************/

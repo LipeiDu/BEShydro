@@ -53,15 +53,6 @@ public:
     //the bulk viscous pressure
     PRECISION Pi;
     
-#ifdef THERMAL_VORTICITY
-    //six components of thermal vorticity tensor
-    PRECISION wtx;
-    PRECISION wty;
-    PRECISION wtn;
-    PRECISION wxy;
-    PRECISION wxn;
-    PRECISION wyn;
-#endif
 };
 
 #endif

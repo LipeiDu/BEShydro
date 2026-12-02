@@ -13,13 +13,7 @@ double freezeoutEnergyDensityGeV;
 int initializePimunuNavierStokes;
 int initializePiNavierStokes;
 int kappaType;
-int gradientType;
-int criticalSlowingDown;
 double cB;
-double Tc;
-double muc;
-int criticalRelaxationTime;
-double correlationLengthMax;
 
 void loadHydroParameters(config_t *cfg, const char* configDirectory, void * params) {
 	// Read the file
@@ -38,14 +32,8 @@ void loadHydroParameters(config_t *cfg, const char* configDirectory, void * para
     getIntegerProperty(cfg, "initializePiNavierStokes", &initializePiNavierStokes, 1);
     
     getIntegerProperty(cfg, "kappaType", &kappaType, 1);
-    getIntegerProperty(cfg, "gradientType", &gradientType, 1);
     
-    getIntegerProperty(cfg, "criticalSlowingDown", &criticalSlowingDown, 0);
     getDoubleProperty(cfg, "cB", &cB, 0.2);
-    getDoubleProperty(cfg, "Tc", &Tc, 0.138);
-    getDoubleProperty(cfg, "muc", &muc, 0.42);
-    getIntegerProperty(cfg, "criticalRelaxationTime", &criticalRelaxationTime, 1);
-    getDoubleProperty(cfg, "correlationLengthMax", &correlationLengthMax, 3.0);
 
 	struct HydroParameters * hydro = (struct HydroParameters *) params;
 	hydro->initialProperTimePoint = initialProperTimePoint;
@@ -54,11 +42,5 @@ void loadHydroParameters(config_t *cfg, const char* configDirectory, void * para
 	hydro->initializePimunuNavierStokes = initializePimunuNavierStokes;
     hydro->initializePiNavierStokes = initializePiNavierStokes;
     hydro->kappaType = kappaType;
-    hydro->gradientType = gradientType;
-    hydro->criticalSlowingDown = criticalSlowingDown;
     hydro->cB = cB;
-    hydro->Tc = Tc;
-    hydro->muc = muc;
-    hydro->criticalRelaxationTime = criticalRelaxationTime;
-    hydro->correlationLengthMax = correlationLengthMax;
 }

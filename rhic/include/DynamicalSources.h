@@ -11,6 +11,4 @@ void zeroSource(void * latticeParams, void * initCondParams);
 
 void readInSource(int n, void * latticeParams, void * initCondParams, void * hydroParams, const char *rootDirectory);
 
-void setDynamicalSources(void * latticeParams, void * initCondParams, double *dp_dtau, double *pos); //function to set dynamical source terms for stress tensor and baryon current
-
 #endif /* DYNAMICALSOURCE_H_ */

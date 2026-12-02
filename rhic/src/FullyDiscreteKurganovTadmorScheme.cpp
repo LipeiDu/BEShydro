@@ -18,7 +18,6 @@
 #include "../include/SourceTerms.h"
 #include "../include/PrimaryVariables.h"
 #include "../include/HydroParameters.h"
-#include "../include/HydroPlus.h"
 #include "../include/RegulationScheme.h"
 
 #ifdef _OPENMP
@@ -42,10 +41,9 @@ int s, int ptr, int smm, int sm, int sp, int spp)
 
 /**************************************************************************************************************************************************/
 /* source terms J times delta \tau for all components, excluding terms involving gradients of shear, bulk and baryon diffusion in J
-/* contribution from t gradient of slow modes to tau component of baryon diffusion current included
 /**************************************************************************************************************************************************/
 
-void eulerStepKernelSource(PRECISION t, const CONSERVED_VARIABLES * const __restrict__ currrentVars, CONSERVED_VARIABLES * const __restrict__ updatedVars, const PRECISION * const __restrict__ e, const PRECISION * const __restrict__ p, const FLUID_VELOCITY * const __restrict__ u, const FLUID_VELOCITY * const __restrict__ up, int ncx, int ncy, int ncz, PRECISION dt, PRECISION dx, PRECISION dy, PRECISION dz, const PRECISION * const __restrict__ rhob, const PRECISION * const __restrict__ rhobp, const PRECISION * const __restrict__ alphaB, const PRECISION * const __restrict__ alphaBp, const PRECISION * const __restrict__ T, const PRECISION * const __restrict__ Tp, const PRECISION * const __restrict__ seq, SLOW_MODES *  const __restrict__ eqPhiQ, void * hydroParams)
+void eulerStepKernelSource(PRECISION t, const CONSERVED_VARIABLES * const __restrict__ currrentVars, CONSERVED_VARIABLES * const __restrict__ updatedVars, const PRECISION * const __restrict__ e, const PRECISION * const __restrict__ p, const FLUID_VELOCITY * const __restrict__ u, const FLUID_VELOCITY * const __restrict__ up, int ncx, int ncy, int ncz, PRECISION dt, PRECISION dx, PRECISION dy, PRECISION dz, const PRECISION * const __restrict__ rhob, const PRECISION * const __restrict__ rhobp, const PRECISION * const __restrict__ alphaB, const PRECISION * const __restrict__ alphaBp, const PRECISION * const __restrict__ T, const PRECISION * const __restrict__ Tp, const PRECISION * const __restrict__ seq, void * hydroParams)
 {
     
 #pragma omp parallel for collapse(3)
@@ -92,18 +90,13 @@ void eulerStepKernelSource(PRECISION t, const CONSERVED_VARIABLES * const __rest
                 Q[NUMBER_CONSERVED_VARIABLES+3] = currrentVars->nby[s];
                 Q[NUMBER_CONSERVED_VARIABLES+4] = currrentVars->nbn[s];
 #endif
-#ifdef HydroPlus
-                for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n){
-                    Q[ALL_NUMBER_CONSERVED_VARIABLES+n] = currrentVars->phiQ[n][s];
-                }
-#endif
 
                 //=====================================================================================
                 // II: source terms
                 //=====================================================================================
                 
                 PRECISION S[NUMBER_ALL_EVOLVING_VARIABLES];
-				loadSourceTerms2(Q, S, u, up->ut[s], up->ux[s], up->uy[s], up->un[s], t, e, p, s, ncx, ncy, ncz, dt, dx, dy, dz, Source, rhob, rhobp[s], alphaB, alphaBp[s], T, Tp[s], seq[s], eqPhiQ, hydroParams);
+				loadSourceTerms2(Q, S, u, up->ut[s], up->ux[s], up->uy[s], up->un[s], t, e, p, s, ncx, ncy, ncz, dt, dx, dy, dz, Source, rhob, rhobp[s], alphaB, alphaBp[s], T, Tp[s], seq[s], hydroParams);
                 
 				PRECISION result[NUMBER_ALL_EVOLVING_VARIABLES];
 #ifdef SIMD
@@ -145,11 +138,6 @@ void eulerStepKernelSource(PRECISION t, const CONSERVED_VARIABLES * const __rest
                 updatedVars->nby[s] = result[NUMBER_CONSERVED_VARIABLES+3];
                 updatedVars->nbn[s] = result[NUMBER_CONSERVED_VARIABLES+4];
 #endif
-#ifdef HydroPlus
-                for (unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n) {
-                    updatedVars->phiQ[n][s] = result[ALL_NUMBER_CONSERVED_VARIABLES+n];
-                }
-#endif
 			}
 		}
 	}
@@ -158,7 +146,6 @@ void eulerStepKernelSource(PRECISION t, const CONSERVED_VARIABLES * const __rest
 
 /**************************************************************************************************************************************************/
 /* (flux deltaHX/deltaX + J) times delta \tau for T^\tau^mu and N^tau, in J terms involving x gradient of shear, bulk and baryon diffusion
-/* contribution from x gradient of slow modes to x component of baryon diffusion current included
 /**************************************************************************************************************************************************/
 
 void eulerStepKernelX(PRECISION t, const CONSERVED_VARIABLES * const __restrict__ currrentVars, CONSERVED_VARIABLES * const __restrict__ updatedVars, const FLUID_VELOCITY * const __restrict__ u, const PRECISION * const __restrict__ e, int ncx, int ncy, int ncz, PRECISION dt, PRECISION dx, const PRECISION * const __restrict__ rhob)
@@ -214,11 +201,6 @@ void eulerStepKernelX(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
                 setNeighborCellsJK2(currrentVars->nbx,I,s,ptr,simm,sim,sip,sipp); ptr+=5;
                 setNeighborCellsJK2(currrentVars->nby,I,s,ptr,simm,sim,sip,sipp); ptr+=5;
                 setNeighborCellsJK2(currrentVars->nbn,I,s,ptr,simm,sim,sip,sipp); ptr+=5;
-#endif
-#ifdef HydroPlus
-                for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n){
-                    setNeighborCellsJK2(currrentVars->phiQ[n],I,s,ptr,simm,sim,sip,sipp); ptr+=5;
-                }
 #endif
                 
                 //=====================================================================================
@@ -276,11 +258,6 @@ void eulerStepKernelX(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
                 updatedVars->nby[s] += result[NUMBER_CONSERVED_VARIABLES+3];
                 updatedVars->nbn[s] += result[NUMBER_CONSERVED_VARIABLES+4];
 #endif
-#ifdef HydroPlus
-                for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n){
-                    updatedVars->phiQ[n][s] += result[ALL_NUMBER_CONSERVED_VARIABLES+n];
-                }
-#endif
 			}
 		}
 	}
@@ -289,7 +266,6 @@ void eulerStepKernelX(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 
 /**************************************************************************************************************************************************/
 /* (flux deltaHY/deltaY + J) times delta \tau for T^\tau^mu and N^tau, in J terms involving y gradient of shear, bulk and baryon diffusion
-/* contribution from y gradient of slow modes to y component of baryon diffusion current included
 /**************************************************************************************************************************************************/
 
 void eulerStepKernelY(PRECISION t, const CONSERVED_VARIABLES * const __restrict__ currrentVars, CONSERVED_VARIABLES * const __restrict__ updatedVars, const FLUID_VELOCITY * const __restrict__ u, const PRECISION * const __restrict__ e, int ncx, int ncy, int ncz, PRECISION dt, PRECISION dy, const PRECISION * const __restrict__ rhob)
@@ -347,11 +323,6 @@ void eulerStepKernelY(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
                 setNeighborCellsJK2(currrentVars->nby,J,s,ptr,sjmm,sjm,sjp,sjpp); ptr+=5;
                 setNeighborCellsJK2(currrentVars->nbn,J,s,ptr,sjmm,sjm,sjp,sjpp); ptr+=5;
 #endif
-#ifdef HydroPlus
-                for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n){
-                    setNeighborCellsJK2(currrentVars->phiQ[n],J,s,ptr,sjmm,sjm,sjp,sjpp); ptr+=5;
-                }
-#endif
                 
                 //=====================================================================================
                 // II: source terms
@@ -407,11 +378,6 @@ void eulerStepKernelY(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
                 updatedVars->nby[s] += result[NUMBER_CONSERVED_VARIABLES+3];
                 updatedVars->nbn[s] += result[NUMBER_CONSERVED_VARIABLES+4];
 #endif
-#ifdef HydroPlus
-                for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n){
-                    updatedVars->phiQ[n][s] += result[ALL_NUMBER_CONSERVED_VARIABLES+n];
-                }
-#endif
 			}
 		}
 	}
@@ -420,7 +386,6 @@ void eulerStepKernelY(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 
 /**************************************************************************************************************************************************/
 /* (flux deltaHZ/deltaZ + J) times delta \tau for T^\tau^mu and N^tau, in J terms involving eta_s gradient of shear, bulk and baryon diffusion
-/* contribution from y gradient of slow modes to y component of baryon diffusion current included
 /**************************************************************************************************************************************************/
 
 void eulerStepKernelZ(PRECISION t, const CONSERVED_VARIABLES * const __restrict__ currrentVars, CONSERVED_VARIABLES * const __restrict__ updatedVars, const FLUID_VELOCITY * const __restrict__ u, const PRECISION * const __restrict__ e, int ncx, int ncy, int ncz, PRECISION dt, PRECISION dz, const PRECISION * const __restrict__ rhob)
@@ -479,11 +444,6 @@ void eulerStepKernelZ(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
                 setNeighborCellsJK2(currrentVars->nby,K,s,ptr,skmm,skm,skp,skpp); ptr+=5;
                 setNeighborCellsJK2(currrentVars->nbn,K,s,ptr,skmm,skm,skp,skpp); ptr+=5;
 #endif
-#ifdef HydroPlus
-                for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n){
-                    setNeighborCellsJK2(currrentVars->phiQ[n],K,s,ptr,skmm,skm,skp,skpp); ptr+=5;
-                }
-#endif
                 
                 //=====================================================================================
                 // II: source terms
@@ -538,11 +498,6 @@ void eulerStepKernelZ(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
                 updatedVars->nbx[s] += result[NUMBER_CONSERVED_VARIABLES+2];
                 updatedVars->nby[s] += result[NUMBER_CONSERVED_VARIABLES+3];
                 updatedVars->nbn[s] += result[NUMBER_CONSERVED_VARIABLES+4];
-#endif
-#ifdef HydroPlus
-                for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n){
-                    updatedVars->phiQ[n][s] += result[ALL_NUMBER_CONSERVED_VARIABLES+n];
-                }
 #endif
 			}
 		}
@@ -614,12 +569,6 @@ void convexCombinationEulerStepKernel(const CONSERVED_VARIABLES * const __restri
                 Q->nbn[s]  += q->nbn[s];
                 Q->nbn[s]  /= 2;
 #endif
-#ifdef HydroPlus
-                for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n){
-                    Q->phiQ[n][s] += q->phiQ[n][s];
-                    Q->phiQ[n][s] /= 2;
-                }
-#endif
             }
 		}
 	}
@@ -651,8 +600,8 @@ void rungeKutta2(PRECISION t, PRECISION dt, CONSERVED_VARIABLES * __restrict__ q
 	// Euler STEP 1: predicted step
 	//===================================================
     
-    // Q: previous value, q: current value, qS: to be updated value. Q is added for time gradient of slow modes.
-	eulerStepKernelSource(t, q, qS, e, p, u, up, ncx, ncy, ncz, dt, dx, dy, dz, rhob, rhobp, alphaB, alphaBp, T, Tp, seq, eqPhiQ, hydroParams);
+    // Q: previous value, q: current value, qS: to be updated value.
+	eulerStepKernelSource(t, q, qS, e, p, u, up, ncx, ncy, ncz, dt, dx, dy, dz, rhob, rhobp, alphaB, alphaBp, T, Tp, seq, hydroParams);
     eulerStepKernelX(t, q, qS, u, e, ncx, ncy, ncz, dt, dx, rhob);
 	eulerStepKernelY(t, q, qS, u, e, ncx, ncy, ncz, dt, dy, rhob);
     eulerStepKernelZ(t, q, qS, u, e, ncx, ncy, ncz, dt, dz, rhob);
@@ -660,21 +609,21 @@ void rungeKutta2(PRECISION t, PRECISION dt, CONSERVED_VARIABLES * __restrict__ q
 	t+=dt;
 
     // calculate e, p and T etc. from the updated T^tau^mu and shear etc.
-	setInferredVariablesKernel(qS, e, p, u, uS, t, latticeParams, rhobS, alphaBS, TS, seq, eqPhiQ);
+	setInferredVariablesKernel(qS, e, p, u, uS, t, latticeParams, rhobS, alphaBS, TS, seq);
 
 #ifndef IDEAL
 	regulateDissipativeCurrents(t, qS, e, p, rhobS, uS, ncx, ncy, ncz);
 #endif
 
-	setGhostCells(qS, e, p, uS, latticeParams, rhobS, alphaBS, TS, seq, eqPhiQ);
+	setGhostCells(qS, e, p, uS, latticeParams, rhobS, alphaBS, TS, seq);
 
     
 	//===================================================
 	// Euler STEP 2: corrected step
 	//===================================================
     
-    // q: previous value, qS: current value, Q: to be updated value. q is added for time gradient slow modes
-	eulerStepKernelSource(t, qS, Q, e, p, uS, u, ncx, ncy, ncz, dt, dx, dy, dz, rhobS, rhob, alphaBS, alphaB, TS, T, seq, eqPhiQ, hydroParams);
+    // q: previous value, qS: current value, Q: to be updated value.
+	eulerStepKernelSource(t, qS, Q, e, p, uS, u, ncx, ncy, ncz, dt, dx, dy, dz, rhobS, rhob, alphaBS, alphaB, TS, T, seq, hydroParams);
 	eulerStepKernelX(t, qS, Q, uS, e, ncx, ncy, ncz, dt, dx, rhobS);
 	eulerStepKernelY(t, qS, Q, uS, e, ncx, ncy, ncz, dt, dy, rhobS);
 	eulerStepKernelZ(t, qS, Q, uS, e, ncx, ncy, ncz, dt, dz, rhobS);
@@ -688,12 +637,12 @@ void rungeKutta2(PRECISION t, PRECISION dt, CONSERVED_VARIABLES * __restrict__ q
     swapPrimaryVariables(&rhobp, &rhob);
     
     // calculate e, p and T etc. from the updated T^tau^mu and shear etc. Q, e, p, u, rhob etc will store the final updated values
-	setInferredVariablesKernel(Q, e, p, uS, u, t, latticeParams, rhob, alphaB, T, seq, eqPhiQ);
+	setInferredVariablesKernel(Q, e, p, uS, u, t, latticeParams, rhob, alphaB, T, seq);
     
 #ifndef IDEAL
 	regulateDissipativeCurrents(t, Q, e, p, rhob, u, ncx, ncy, ncz);
 #endif
     
-	setGhostCells(Q, e, p, u, latticeParams, rhob, alphaB, T, seq, eqPhiQ);
+	setGhostCells(Q, e, p, u, latticeParams, rhob, alphaB, T, seq);
     
 }

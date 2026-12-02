@@ -7,18 +7,15 @@
 #ifndef COMMANDLINEARGUMENTS_H_
 #define COMMANDLINEARGUMENTS_H_
 
-#include <stdbool.h>
-#include <argp.h>
-
 struct CommandLineArguments
 {
-  char *args[2]; /* ARG1 and ARG2 */
   bool runTest;
   bool runHydro;
-  char *configDirectory; /* The -v flag */
-  char *outputDirectory; /* Argument for -o */
+  const char *configDirectory; // -c / --config
+  const char *outputDirectory; // -o / --output
 };
 
-error_t loadCommandLineArguments(int argc, char **argv, void * cli_params, const char *version, const char *address);
+// Parses argv into cli. Returns 0 on success; prints usage and returns non-zero otherwise.
+int loadCommandLineArguments(int argc, char **argv, CommandLineArguments *cli);
 
 #endif /* COMMANDLINEARGUMENTS_H_ */
