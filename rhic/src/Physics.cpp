@@ -13,8 +13,8 @@
 
 PhysicsOptions physics;
 
-static const char *eosNames[] = {"neos", "conformal-baryon", "wb", "conformal", "boltzmann"};
-static const int numEOS = 5;
+static const char *eosNames[] = {"neos", "conformal-baryon", "wb", "conformal", "boltzmann", "neos-bqs"};
+static const int numEOS = 6;
 
 const char * equationOfStateName(int eos)
 {
@@ -23,7 +23,7 @@ const char * equationOfStateName(int eos)
 
 static bool eosHasBaryon(int eos)
 {
-	return eos == EOS_NEOS || eos == EOS_CONFORMAL_BARYON || eos == EOS_BOLTZMANN;
+	return eos == EOS_NEOS || eos == EOS_NEOS_BQS || eos == EOS_CONFORMAL_BARYON || eos == EOS_BOLTZMANN;
 }
 
 static void addOutputVariable(const char *name)
@@ -77,7 +77,7 @@ void loadPhysicsOptions(config_t *cfg, const char *configDirectory)
 	for (int i = 0; i < numEOS; ++i)
 		if (strcmp(eosName, eosNames[i]) == 0) physics.eos = i;
 	if (physics.eos < 0) {
-		fprintf(stderr, "Unknown equationOfState \"%s\" (expected neos, conformal-baryon, wb, conformal or boltzmann).\n", eosName);
+		fprintf(stderr, "Unknown equationOfState \"%s\" (expected neos, neos-bqs, conformal-baryon, wb, conformal or boltzmann).\n", eosName);
 		exit(-1);
 	}
 

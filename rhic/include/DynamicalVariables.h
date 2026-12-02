@@ -87,6 +87,7 @@ typedef struct
     PRECISION *Pressure;
     PRECISION *Temperature;
     PRECISION *alphab;
+    PRECISION *alphaQ;   // mu_Q/T (NEOS-BQS)
 } EQUATION_OF_STATE;
 
 // baryon diffusion coefficients

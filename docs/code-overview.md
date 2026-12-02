@@ -71,8 +71,12 @@ the nearest interior cell (outflow boundaries).
 The KT flux (`flux()`) reconstructs the conserved variables at cell interfaces with the generalized
 minmod limiter (`fluxLimiterTheta`) and needs the flow velocity there, so it calls the root solver on the
 reconstructed states. If a reconstructed state has no physical solution (typically next to a steep,
-dilute edge), that interface falls back to first order; the number of such interfaces is printed at the
-end of the run. If a cell average has no solution, the run stops and prints the cell and its state.
+dilute edge), that interface falls back to first order, and if even the cell averages have none, the
+cell's own primary variables are used. As in MUSIC (`Reconst`), a cell with
+$T^{\tau\tau} - \pi^{\tau\tau} < 10^{-10}$ fm$^{-4}$ is vacuum ($\mathcal{E} = 10^{-10}$ fm$^{-4}$, $n = 0$, at rest),
+and a cell without physical solution keeps its previous $\mathcal{E}$, $n$, $u^\mu$. The numbers of
+fallbacks, vacuum cells and kept cells are printed at the end of the run; in well-resolved regions they
+should be zero.
 
 ## Making changes
 

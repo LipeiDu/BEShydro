@@ -16,7 +16,8 @@ enum EquationOfStateType
 	EOS_CONFORMAL_BARYON,   // massless quark-gluon gas with net baryon density (eos/EOS3)
 	EOS_WB,                 // Wuppertal-Budapest parametrization, no baryon density
 	EOS_CONFORMAL,          // p = e/3, no baryon density
-	EOS_BOLTZMANN           // massless Boltzmann gas with baryon density, analytic (test EOS)
+	EOS_BOLTZMANN,          // massless Boltzmann gas with baryon density, analytic (test EOS)
+	EOS_NEOS_BQS            // NEOS-BQS: n_S = 0, n_Q = 0.4 n_B (eos/neosbqs; MUSIC EOS_to_use = 14)
 };
 
 // Run-time physics and output options. Filled once at start-up from hydro.properties

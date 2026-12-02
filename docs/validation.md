@@ -121,10 +121,10 @@ and notes are in [`tests/MUSIC-test/`](../tests/MUSIC-test).
 
 | $\tau$ [fm] | $\mathcal{E}$ | $n$ |
 |---|---|---|
-| 2 | 0.9 % | 0.6 % |
-| 5 | 2.2 % | 1.5 % |
-| 10 | 2.8 % | 2.6 % |
-| 20 | 2.2 % | 3.0 % |
+| 2 | 0.9 % | 0.5 % |
+| 5 | 2.2 % | 1.4 % |
+| 10 | 2.8 % | 2.5 % |
+| 20 | 2.2 % | 2.9 % |
 
 Both codes use NEOS-B; the remaining few-percent differences at late times are at the level expected
 from the different numerical schemes, time steps ($\Delta\tau = 0.005$ vs. 0.02 fm) and EOS table

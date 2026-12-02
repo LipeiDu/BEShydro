@@ -157,14 +157,49 @@ pixx pixy pixn piyy piyn pinn Pi Nbt nbtau nbx nby nbn muBT`.
 | 14 | MUSIC comparison profile | reads `tests/MUSIC-test/musictest.dat` |
 | 15 | Bjorken flow | uniform $\mathcal{E}_0$, $n_0$ |
 | 16 | (1+1)D longitudinal expansion | double-Gaussian baryon density on a constant background |
+| 17 | 3D Glauber from thickness functions $T_A$, $T_B$ | as MUSIC `Initial_profile = 11`, see below |
 
 The fluid starts at rest ($u^\mu = (1, 0, 0, 0)$) unless the initial condition sets the flow.
+
+### 3D Glauber from $T_A$, $T_B$ (type 17)
+
+The same construction as MUSIC's `Initial_profile = 11` (`Init::initial_MCGlb_with_rhob`), used for
+the RHIC BES calibration: from tabulated participant thickness functions $T_A(x,y)$, $T_B(x,y)$,
+
+$$s = s_\mathrm{fac}\,[T_A f_A(\eta_s) + T_B f_B(\eta_s)],\qquad
+n = n_\mathrm{norm}\,[T_A g_A(\eta_s) + T_B g_B(\eta_s)],$$
+
+with $f_{A,B} = (1 \mp \eta_s/y_\mathrm{beam})\,H(\eta_s)$ for $|\eta_s| < y_\mathrm{beam}$, $H$ a plateau of
+width `etaPlateau` with Gaussian fall-off `etaFallOff`, and $g_{A,B}$ asymmetric Gaussians centred at
+$\mp$`etaBaryonPeak` with widths `etaBaryonWidthOuter` (outside) and `etaBaryonWidthInner` (inside),
+normalized to $\tau_0\int g\,d\eta_s = 1$. The energy density follows from the EOS at $(s, n)$ by
+bisection. The fluid starts at rest. $T_A$, $T_B$ are square tables (`thicknessGridPoints` per side,
+`thicknessGridSpacing` apart, centred at 0, row index = $x$); the hydro transverse spacing must be a
+multiple of it, with an odd number of cells.
+
+| key | meaning | default |
+|---|---|---|
+| `thicknessFileA`, `thicknessFileB` | $T_A$, $T_B$ files, relative to the config directory | – |
+| `thicknessGridPoints`, `thicknessGridSpacing` | their grid | 261, 0.1 |
+| `collisionEnergy` | $\sqrt{s_{NN}}$ [GeV], $y_\mathrm{beam} = \mathrm{acosh}(\sqrt{s_{NN}}/2)$ | 19.6 |
+| `etaPlateau`, `etaFallOff` | entropy plateau width and fall-off | 3.0, 0.25 |
+| `entropyFactor`, `energyNorm` | $s_\mathrm{fac}$ and an overall factor on $\mathcal{E}$ | 5.56, 1.0 |
+| `baryonNorm` | $n_\mathrm{norm}$ | 1.0 |
+| `etaBaryonPeak`, `etaBaryonWidthOuter`, `etaBaryonWidthInner` | baryon profile | 1.7, 0.07, 0.93 |
+| `initializeWithEntropy` | `1`: profile is $s$; `0`: profile is $\mathcal{E}$ (GeV/fm$^3$) | 1 |
+| `baryonCutoffEnergyDensity` | cells with $\mathcal{E}$ below this [GeV/fm$^3$] are vacuum, $n = 0$ | $10^{-4}$ |
+
+Far from the fireball the entropy falls off faster in $\eta_s$ than the baryon density, which would
+leave cells with almost no energy but finite $n$ (outside the EOS); `baryonCutoffEnergyDensity` removes
+them (about $10^{-5}$ of the baryon number at 19.6 GeV). The narrow outer baryon width (0.07 at
+19.6 GeV) must be resolved: use $\Delta\eta_s \lesssim 0.08$.
 
 ## Equations of state
 
 | `equationOfState` | | baryon density | tables |
 |---|---|---|---|
-| `"neos"` | NEOS-B, lattice QCD + hadron resonance gas (Monnai, Schenke, Shen, PRC 100, 024907) | yes | `eos/neosb/` |
+| `"neos"` | NEOS-B, lattice QCD + hadron resonance gas (Monnai, Schenke, Shen, PRC 100, 024907), $\mu_Q = \mu_S = 0$ | yes | `eos/neosb/` |
+| `"neos-bqs"` | NEOS-BQS: same, with $n_S = 0$ and $n_Q = 0.4\,n_B$ (MUSIC `EOS_to_use = 14`) | yes | `eos/neosbqs/` |
 | `"conformal-baryon"` | massless quark-gluon gas, $\mathcal{P} = \mathcal{E}/3$ | yes | `eos/EOS3/` |
 | `"boltzmann"` | massless Boltzmann gas, $T = \mathcal{E}/3n$ (analytic, for tests) | yes | – |
 | `"wb"` | Wuppertal-Budapest parametrization | no | – |

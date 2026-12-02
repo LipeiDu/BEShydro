@@ -35,6 +35,13 @@ PRECISION dPdRhob(PRECISION e, PRECISION rhob);
 
 PRECISION dPdE(PRECISION e, PRECISION rhob);
 
+PRECISION chargeChemicalPotentialOverT(PRECISION e, PRECISION rhob);
+
+PRECISION entropyDensity(PRECISION e, PRECISION rhob);
+
+// inverse of entropyDensity at fixed rhob (bisection)
+PRECISION energyDensityFromEntropy(PRECISION s, PRECISION rhob);
+
 // Wuppertal-Budapest EoS without baryon
 
 PRECISION dpdeWB(PRECISION e);

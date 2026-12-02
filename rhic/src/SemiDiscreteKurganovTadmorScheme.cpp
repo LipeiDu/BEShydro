@@ -124,7 +124,8 @@ long fluxFirstOrderFallbacks = 0;
 void flux(const PRECISION * const __restrict__ data, PRECISION * const __restrict__ result, int forward,
 		PRECISION (* const spectralRadius)(PRECISION ut, PRECISION ux, PRECISION uy, PRECISION un),
 		PRECISION (* const fluxFunction)(PRECISION q, PRECISION ut, PRECISION ux, PRECISION uy, PRECISION un),
-		PRECISION t, PRECISION ePrev, PRECISION rhobPrev, PRECISION utPrev
+		PRECISION t, PRECISION ePrev, PRECISION rhobPrev, PRECISION utPrev,
+		PRECISION uxPrev, PRECISION uyPrev, PRECISION unPrev
 ) {
 	// left and right extrapolated values of the conserved variables
 	PRECISION qR[NUMBER_ALL_EVOLVING_VARIABLES], qL[NUMBER_ALL_EVOLVING_VARIABLES];
@@ -157,9 +158,12 @@ void flux(const PRECISION * const __restrict__ data, PRECISION * const __restric
 		}
 		statusR = getInferredVariables(t,qR,ePrev,&eR,&pR,utPrev,&utR,&uxR,&uyR,&unR,rhobPrev,&rhobR,&TR,&alphaBR,&sR);
 		statusL = getInferredVariables(t,qL,ePrev,&eL,&pL,utPrev,&utL,&uxL,&uyL,&unL,rhobPrev,&rhobL,&TL,&alphaBL,&sL);
-		if (statusR != 0 || statusL != 0) {
-			fprintf(stderr, "Error: no physical solution for the cell averages next to an interface at tau = %g.\n", t);
-			exit(EXIT_FAILURE);
+		// as MUSIC: a state without solution takes the primary variables of the cell
+		if (statusR != 0) {
+			eR = ePrev; rhobR = rhobPrev; utR = utPrev; uxR = uxPrev; uyR = uyPrev; unR = unPrev;
+		}
+		if (statusL != 0) {
+			eL = ePrev; rhobL = rhobPrev; utL = utPrev; uxL = uxPrev; uyL = uyPrev; unL = unPrev;
 		}
 	}
 

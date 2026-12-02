@@ -196,6 +196,7 @@ void allocateHostMemory(int len) {
     EOState->Pressure      = (PRECISION *)calloc(188580, bytes);
     EOState->Temperature   = (PRECISION *)calloc(188580, bytes);
     EOState->alphab      = (PRECISION *)calloc(188580, bytes);
+    EOState->alphaQ      = (PRECISION *)calloc(188580, bytes);
     
     // baryon diffusion coefficients
     BaryDiffCoeff = (BARYON_DIFFUSION_COEFF *)calloc(1, sizeof(BARYON_DIFFUSION_COEFF));
@@ -497,6 +498,7 @@ void freeHostMemory() {
     free(EOState->Pressure);
     free(EOState->Temperature);
     free(EOState->alphab);
+    free(EOState->alphaQ);
     free(BaryDiffCoeff->sigmaB);
     free(BaryDiffCoeff->DB);
 

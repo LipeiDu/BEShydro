@@ -301,6 +301,8 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   }
     
   printf("Average time/step: %.3f ms\n",totalTime/((double)nsteps));
+  if (vacuumCells > 0 || revertedCells > 0)
+    printf("Primary variables: %ld cell updates set to vacuum, %ld without solution kept at previous values.\n", vacuumCells, revertedCells);
   if (fluxFirstOrderFallbacks > 0)
     printf("Kurganov-Tadmor flux fell back to first order at %ld interfaces (unphysical reconstructed states).\n", fluxFirstOrderFallbacks);
     

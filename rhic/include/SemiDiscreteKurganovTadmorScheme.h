@@ -37,6 +37,7 @@ extern long fluxFirstOrderFallbacks;  // number of interfaces where the flux fel
 void flux(const PRECISION * const __restrict__ data, PRECISION * const __restrict__ result, int forward,
 		PRECISION (* const spectralRadius)(PRECISION ut, PRECISION ux, PRECISION uy, PRECISION un),
 		PRECISION (* const fluxFunction)(PRECISION q, PRECISION ut, PRECISION ux, PRECISION uy, PRECISION un),
-		PRECISION t, PRECISION ePrev, PRECISION rhobPrev, PRECISION utPrev);
+		PRECISION t, PRECISION ePrev, PRECISION rhobPrev, PRECISION utPrev,
+		PRECISION uxPrev, PRECISION uyPrev, PRECISION unPrev);
 
 #endif /* SEMIDISCRETEKURGANOVTADMORSCHEME_H_ */

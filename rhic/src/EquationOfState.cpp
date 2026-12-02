@@ -49,36 +49,41 @@ static void readConformalBaryonTables()
     printf("Equation of State table is read in.\n");
 }
 
-// NEOS-B: seven tables with five values per line
-static void readNEOSTables()
+// NEOS: seven tables with five values per line.
+//   NEOS-B   (eos/neosb/neos<j>_{t,p,mub}.dat):        mu_Q = mu_S = 0
+//   NEOS-BQS (eos/neosbqs/neos<j>qs_{t,p,mub,muq}.dat): n_S = 0, n_Q = 0.4 n_B (MUSIC EOS_to_use = 14)
+static FILE * openTable(const char *dir, int j, const char *tag, const char *quantity)
 {
-    printf("The NEOS is used...\n");
-
-    FILE *eosfilet, *eosfilep, *eosfilemb;
     char fname[255];
+    snprintf(fname, sizeof(fname), "%s/neos%d%s_%s.dat", dir, j, tag, quantity);
+    FILE *fp = fopen(fname, "r");
+    if (fp == NULL) {
+        printf("The NEOS file %s was not opened...\n", fname);
+        exit(-1);
+    }
+    return fp;
+}
+
+static void readNEOSTables(const char *dir, const char *tag, bool withMuQ)
+{
+    printf("The NEOS (%s) is used...\n", dir);
+
     int ne, nb;
     int idx = 0;
     double drhob;
 
-    for(int j = 0; j < 7; ++j){
-        snprintf(fname, sizeof(fname), "%s%d%s.dat", "eos/neosb/neos", j+1, "_t");
-        eosfilet = fopen(fname, "r");
-        snprintf(fname, sizeof(fname), "%s%d%s.dat", "eos/neosb/neos", j+1, "_p");
-        eosfilep = fopen(fname, "r");
-        snprintf(fname, sizeof(fname), "%s%d%s.dat", "eos/neosb/neos", j+1, "_mub");
-        eosfilemb = fopen(fname, "r");
-
-        if(eosfilet==NULL||eosfilep==NULL||eosfilemb==NULL)
-        {
-            printf("The NEOS file was not opened...\n");
-            exit(-1);
-        }
+    for(int j = 1; j <= 7; ++j){
+        FILE *eosfilet  = openTable(dir, j, tag, "t");
+        FILE *eosfilep  = openTable(dir, j, tag, "p");
+        FILE *eosfilemb = openTable(dir, j, tag, "mub");
+        FILE *eosfilemq = withMuQ ? openTable(dir, j, tag, "muq") : NULL;
 
         fscanf(eosfilet,"%*[^\n]%*c");
         fscanf(eosfilet,"%lf%*s%d%d%*c", &drhob, & nb, & ne);
 
         fscanf(eosfilep,"%*[^\n]%*c%*[^\n]%*c");
         fscanf(eosfilemb,"%*[^\n]%*c%*[^\n]%*c");
+        if (eosfilemq) fscanf(eosfilemq,"%*[^\n]%*c%*[^\n]%*c");
 
         int ngrid = (nb + 1) * (ne + 1);
         int nline = ngrid/5; // 5 columns per line
@@ -94,9 +99,17 @@ static void readNEOSTables()
             fscanf(eosfilemb,"%le %le %le %le %le\n", & EOState->alphab[idx], & EOState->alphab[idx+1], & EOState->alphab[idx+2],
                    & EOState->alphab[idx+3], & EOState->alphab[idx+4]);
 
-            // store mu_B/T
-            for (int m = 0; m < 5; ++m)
-                EOState->alphab[idx+m] = EOState->alphab[idx+m]/EOState->Temperature[idx+m];
+            if (eosfilemq)
+                fscanf(eosfilemq,"%le %le %le %le %le\n", & EOState->alphaQ[idx], & EOState->alphaQ[idx+1], & EOState->alphaQ[idx+2],
+                       & EOState->alphaQ[idx+3], & EOState->alphaQ[idx+4]);
+
+            // store mu/T
+            // (the corner e = n = 0 of the first table has T = 0; mu/T is set to 0 there)
+            for (int m = 0; m < 5; ++m) {
+                double Tm = EOState->Temperature[idx+m];
+                EOState->alphab[idx+m] = Tm > 0 ? EOState->alphab[idx+m]/Tm : 0.0;
+                if (eosfilemq) EOState->alphaQ[idx+m] = Tm > 0 ? EOState->alphaQ[idx+m]/Tm : 0.0;
+            }
 
             idx = idx + 5;
         }
@@ -104,6 +117,7 @@ static void readNEOSTables()
         fclose(eosfilet);
         fclose(eosfilep);
         fclose(eosfilemb);
+        if (eosfilemq) fclose(eosfilemq);
     }
 
     printf("NEOS table is read in.\n");
@@ -112,7 +126,8 @@ static void readNEOSTables()
 void loadEquationOfState()
 {
     switch (physics.eos) {
-        case EOS_NEOS:             readNEOSTables(); break;
+        case EOS_NEOS:             readNEOSTables("eos/neosb", "", false); break;
+        case EOS_NEOS_BQS:         readNEOSTables("eos/neosbqs", "qs", true); break;
         case EOS_CONFORMAL_BARYON: readConformalBaryonTables(); break;
         case EOS_WB:               printf("The Wuppertal-Budapest EOS (no baryon density) is used...\n"); break;
         case EOS_CONFORMAL:        printf("The conformal EOS p = e/3 (no baryon density) is used...\n"); break;
@@ -296,19 +311,56 @@ static PRECISION primaryVariablesConformalEOS(PRECISION e, PRECISION rhob, const
 // Equation of State, functions X(e, rhob), dispatched on physics.eos
 /**************************************************************************************************************************************************/
 
+// electric-charge chemical potential over T (NEOS-BQS only; n_Q = 0.4 n_B, n_S = 0)
+PRECISION chargeChemicalPotentialOverT(PRECISION e, PRECISION rhob){
+    if (physics.eos != EOS_NEOS_BQS) return 0.0;
+    return copysign(primaryVariablesEOS(e, fabs(rhob), EOState->alphaQ)*HBARC, rhob);
+}
+
 PRECISION equilibriumEntropy(PRECISION e, PRECISION rhob, PRECISION p, PRECISION T, PRECISION alphaB){
     PRECISION s = (e + p) / T - alphaB * rhob;
+    if (physics.eos == EOS_NEOS_BQS) s -= 0.4 * chargeChemicalPotentialOverT(e, rhob) * rhob;
     if(s<0.0){
         s = 1.e-10;
     }
     return s;
 }
 
+// entropy density of the equation of state at (e, rhob)
+PRECISION entropyDensity(PRECISION e, PRECISION rhob){
+    PRECISION p = equilibriumPressure(e, rhob);
+    PRECISION T = effectiveTemperature(e, rhob);
+    PRECISION alphaB = chemicalPotentialOverT(e, rhob);
+    return equilibriumEntropy(e, rhob, p, T, alphaB);
+}
+
+// energy density [fm^-4] with entropy density s [fm^-3] at baryon density rhob [fm^-3],
+// by bisection as in MUSIC (EOS_base::get_s2e_finite_rhob)
+PRECISION energyDensityFromEntropy(PRECISION s, PRECISION rhob){
+    double eLower = 1e-15;
+    double eUpper = 2209.355/HBARC;       // upper end of the tabulated EOS (2209 GeV/fm^3)
+    if (s <= entropyDensity(eLower, rhob)) return eLower;
+    if (s > entropyDensity(eUpper, rhob)) {
+        fprintf(stderr, "energyDensityFromEntropy: s = %g fm^-3 is beyond the EOS table.\n", s);
+        exit(-1);
+    }
+    for (int iter = 0; iter < 1000; ++iter) {
+        double eMid = 0.5*(eLower + eUpper);
+        if ((eUpper - eLower) <= 1e-8*eMid || (eUpper - eLower) <= 1e-15) return eMid;
+        if (s < entropyDensity(eMid, rhob)) eUpper = eMid;
+        else eLower = eMid;
+    }
+    fprintf(stderr, "energyDensityFromEntropy: no convergence for s = %g, rhob = %g.\n", s, rhob);
+    exit(-1);
+}
+
 // hbarc to give unitless output
 PRECISION chemicalPotentialOverT(PRECISION e, PRECISION rhob){
     switch (physics.eos) {
-        case EOS_NEOS:             return primaryVariablesEOS(e, rhob, EOState->alphab)*HBARC;
-        case EOS_CONFORMAL_BARYON: return primaryVariablesConformalEOS(e, rhob, EOState->alphab)*HBARC;
+        case EOS_NEOS:
+        case EOS_NEOS_BQS:         // mu_B has the sign of rhob (as in MUSIC)
+            return copysign(primaryVariablesEOS(e, fabs(rhob), EOState->alphab)*HBARC, rhob);
+        case EOS_CONFORMAL_BARYON: return copysign(primaryVariablesConformalEOS(e, fabs(rhob), EOState->alphab)*HBARC, rhob);
         case EOS_BOLTZMANN:        return (PRECISION) log(27*M_PI*M_PI/16) + 4*log(rhob) - 3*log(e);
         default:                   return 0.0;
     }
@@ -316,7 +368,8 @@ PRECISION chemicalPotentialOverT(PRECISION e, PRECISION rhob){
 
 PRECISION equilibriumPressure(PRECISION e, PRECISION rhob) {
     switch (physics.eos) {
-        case EOS_NEOS: return primaryVariablesEOS(e, fabs(rhob), EOState->Pressure);
+        case EOS_NEOS:
+        case EOS_NEOS_BQS: return primaryVariablesEOS(e, fabs(rhob), EOState->Pressure);
         case EOS_WB:   return equilibriumPressureWB(e);
         default:       return e/3.0;
     }
@@ -324,7 +377,8 @@ PRECISION equilibriumPressure(PRECISION e, PRECISION rhob) {
 
 PRECISION effectiveTemperature(PRECISION e, PRECISION rhob) {
     switch (physics.eos) {
-        case EOS_NEOS:             return primaryVariablesEOS(e, fabs(rhob), EOState->Temperature);
+        case EOS_NEOS:
+        case EOS_NEOS_BQS:         return primaryVariablesEOS(e, fabs(rhob), EOState->Temperature);
         case EOS_CONFORMAL_BARYON: return primaryVariablesConformalEOS(e, fabs(rhob), EOState->Temperature);
         case EOS_WB:               return effectiveTemperatureWB(e);
         case EOS_BOLTZMANN:        return e/rhob/3.0;
@@ -334,7 +388,8 @@ PRECISION effectiveTemperature(PRECISION e, PRECISION rhob) {
 
 PRECISION speedOfSoundSquared(PRECISION e, PRECISION rhob) {
     switch (physics.eos) {
-        case EOS_NEOS: {
+        case EOS_NEOS:
+        case EOS_NEOS_BQS: {
             PRECISION p = equilibriumPressure(e, rhob);
             PRECISION dp_drhob = dPdRhob(e, rhob);
             PRECISION dp_de = dPdE(e, rhob);
@@ -346,7 +401,7 @@ PRECISION speedOfSoundSquared(PRECISION e, PRECISION rhob) {
 }
 
 PRECISION dPdRhob(PRECISION e, PRECISION rhob){
-    if (physics.eos != EOS_NEOS) return 0.0;
+    if (physics.eos != EOS_NEOS && physics.eos != EOS_NEOS_BQS) return 0.0;
 
     // here e0 unit is GeV/fm^3
     PRECISION e0 = e*HBARC;
@@ -383,7 +438,8 @@ PRECISION dPdRhob(PRECISION e, PRECISION rhob){
 
 PRECISION dPdE(PRECISION e, PRECISION rhob) {
     switch (physics.eos) {
-        case EOS_NEOS: break;
+        case EOS_NEOS:
+        case EOS_NEOS_BQS: break;
         case EOS_WB:   return dpdeWB(e);
         default:       return 1.0/3.0;
     }

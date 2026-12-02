@@ -17,6 +17,10 @@
 #include "../include/Physics.h"
 
 #define MAX_ITERS 1000
+#define VACUUM_ENERGY_DENSITY 1e-10   // [fm^-4], as abs_err in MUSIC
+
+long vacuumCells = 0;     // cells set to vacuum
+long revertedCells = 0;   // cells without solution, kept at their previous values
 
 /**************************************************************************************************************************************************/
 // calculate v, u^tau or energy density, Newton method
@@ -144,6 +148,17 @@ int getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, PR
 	PRECISION M  = M1 * M1 + M2 * M2 + t * t * M3 * M3;
     PRECISION Ms = sqrt(M);
 
+    // vacuum (as MUSIC): e = VACUUM_ENERGY_DENSITY, n = 0, fluid at rest
+    if (M0 < VACUUM_ENERGY_DENSITY) {
+        *e = VACUUM_ENERGY_DENSITY; *rhob = 0;
+        *ut = 1; *ux = 0; *uy = 0; *un = 0;
+        *p = equilibriumPressure(*e, *rhob);
+        *T = effectiveTemperature(*e, *rhob);
+        *alphaB = physics.baryon ? chemicalPotentialOverT(*e, *rhob) : 0.0;
+        *seq = equilibriumEntropy(*e, *rhob, *p, *T, *alphaB);
+        return 0;
+    }
+
     // no solution with |v| < 1 exists if the momentum exceeds the energy
     if (!(Ms < M0)) return 2;
 
@@ -229,21 +244,9 @@ int getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, PR
     if (isnan(*e)||isinf(*e)) return 1;
     
     
-    // code stablization
-      if (*rhob<=1.e-4){
-          *rhob = 1.e-4;
-      }
-    
     *T = effectiveTemperature(*e, *rhob);
     *alphaB = chemicalPotentialOverT(*e, *rhob);
-    
-    // code stablization
-    
-    if(isnan(*alphaB)){
-        printf("alphaB is nan\n");
-        *rhob = 1.e-3;
-        *alphaB = chemicalPotentialOverT(*e, *rhob);
-    }
+    if (isnan(*alphaB)) *alphaB = 0.0;
 
     *seq = equilibriumEntropy(*e, *rhob, *p, *T, *alphaB);
     
@@ -308,12 +311,23 @@ void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q
                 
                 PRECISION _e,_rhob,_p,_T,_alphaB,_ut,_ux,_uy,_un,_seq;
                 
+                // as MUSIC (Reconst): a cell with T^{tau tau} below VACUUM_ENERGY_DENSITY is vacuum
+                // (e = VACUUM_ENERGY_DENSITY, n = 0, fluid at rest); a cell without physical solution
+                // keeps e, n and u^mu of the previous stage
+                if (q_s[0] - q_s[4] < VACUUM_ENERGY_DENSITY) {
+                    #pragma omp atomic
+                    ++vacuumCells;
+                }
                 if (getInferredVariables(t,q_s,e[s],&_e,&_p,ut_s,&_ut,&_ux,&_uy,&_un,rhob[s],&_rhob,&_T,&_alphaB,&_seq) != 0) {
-                    fprintf(stderr, "Error: no physical solution for the primary variables at tau = %g, cell (i, j, k) = (%d, %d, %d):\n"
-                            "  T^tau^tau - pi^tau^tau = %g, previous e = %g, rhob = %g, u^tau = %g, Pi = %g, N^tau - n^tau = %g\n",
-                            t, i - 2, j - 2, k - 2, q_s[0] - q_s[4], e[s], rhob[s], ut_s, q_s[NUMBER_CONSERVED_VARIABLES_NO_BULK],
-                            q_s[NUMBER_CONSERVED_VARIABLES] - q_s[NUMBER_CONSERVED_VARIABLES+1]);
-                    exit(EXIT_FAILURE);
+                    #pragma omp atomic
+                    ++revertedCells;
+                    _e = e[s];
+                    _rhob = fmax(0.0, rhob[s]);
+                    _ut = uPrev->ut[s]; _ux = uPrev->ux[s]; _uy = uPrev->uy[s]; _un = uPrev->un[s];
+                    _p = equilibriumPressure(_e, _rhob);
+                    _T = effectiveTemperature(_e, _rhob);
+                    _alphaB = physics.baryon ? chemicalPotentialOverT(_e, _rhob) : 0.0;
+                    _seq = equilibriumEntropy(_e, _rhob, _p, _T, _alphaB);
                 }
                 
                 //**************************************************************************

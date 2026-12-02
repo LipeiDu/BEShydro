@@ -47,6 +47,26 @@ void loadInitialConditionParameters(config_t *cfg, const char* configDirectory, 
 	}
 
 	getIntegerProperty(cfg, "initialConditionType", &initialConditionType, 2);
+
+	struct InitialConditionParameters * ic = (struct InitialConditionParameters *) params;
+	const char *fileA = "", *fileB = "";
+	config_lookup_string(cfg, "thicknessFileA", &fileA);
+	config_lookup_string(cfg, "thicknessFileB", &fileB);
+	snprintf(ic->thicknessFileA, sizeof(ic->thicknessFileA), "%s%s%s", fileA[0] == '/' ? "" : configDirectory, fileA[0] == '/' ? "" : "/", fileA);
+	snprintf(ic->thicknessFileB, sizeof(ic->thicknessFileB), "%s%s%s", fileB[0] == '/' ? "" : configDirectory, fileB[0] == '/' ? "" : "/", fileB);
+	getIntegerProperty(cfg, "thicknessGridPoints", &ic->thicknessGridPoints, 261);
+	getDoubleProperty(cfg, "thicknessGridSpacing", &ic->thicknessGridSpacing, 0.1);
+	getDoubleProperty(cfg, "collisionEnergy", &ic->collisionEnergy, 19.6);
+	getDoubleProperty(cfg, "etaPlateau", &ic->etaPlateau, 3.0);
+	getDoubleProperty(cfg, "etaFallOff", &ic->etaFallOff, 0.25);
+	getDoubleProperty(cfg, "entropyFactor", &ic->entropyFactor, 5.56);
+	getDoubleProperty(cfg, "energyNorm", &ic->energyNorm, 1.0);
+	getDoubleProperty(cfg, "baryonNorm", &ic->baryonNorm, 1.0);
+	getDoubleProperty(cfg, "etaBaryonPeak", &ic->etaBaryonPeak, 1.7);
+	getDoubleProperty(cfg, "etaBaryonWidthOuter", &ic->etaBaryonWidthOuter, 0.07);
+	getDoubleProperty(cfg, "etaBaryonWidthInner", &ic->etaBaryonWidthInner, 0.93);
+	getIntegerProperty(cfg, "initializeWithEntropy", &ic->initializeWithEntropy, 1);
+	getDoubleProperty(cfg, "baryonCutoffEnergyDensity", &ic->baryonCutoffEnergyDensity, 1.e-4);
 	getIntegerProperty(cfg, "numberOfNucleonsPerNuclei", &numberOfNucleonsPerNuclei, 208);
 
     getIntegerProperty(cfg, "numberOfSourceFiles", &numberOfSourceFiles, 30);

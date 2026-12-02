@@ -11,6 +11,7 @@
 #include <iostream>
 #include <fstream>
 #include <iomanip>
+#include <vector>
 #include <gsl/gsl_math.h>
 #include <gsl/gsl_blas.h>
 #include <gsl/gsl_vector.h>
@@ -32,6 +33,8 @@
 #include "../include/SourceTerms.h"
 
 #define THETA_FUNCTION(X) ((double)X < (double)0 ? (double)0 : (double)1)
+
+#define HBARC 0.197326938
 
 using namespace std;
 
@@ -914,6 +917,141 @@ void setGlauberInitialCondition(void * latticeParams, void * initCondParams) {
 
 
 /**************************************************************************************************************************************************/
+// 3D Glauber initial condition from the thickness functions T_A and T_B (as MUSIC's Initial_profile = 11):
+//   s(x, y, eta) = entropyFactor * [T_A(x, y) f_A(eta) + T_B(x, y) f_B(eta)],  e from the EOS at (s, n)
+//   n(x, y, eta) = baryonNorm    * [T_A(x, y) g_A(eta) + T_B(x, y) g_B(eta)]
+// f_A,B = (1 -+ eta/y_beam) H(eta): plateau of width etaPlateau with Gaussian fall-off etaFallOff;
+// g_A,B: asymmetric Gaussians at -+etaBaryonPeak, normalized such that tau_0 int g d eta = 1.
+// The fluid is at rest.
+/**************************************************************************************************************************************************/
+static double etaPlateauProfile(double eta, const InitialConditionParameters *ic)
+{
+    double arg = (fabs(eta) - ic->etaPlateau/2.0)/ic->etaFallOff;
+    return arg > 0 ? exp(-arg*arg/2.0) : 1.0;
+}
+
+static double etaBaryonProfile(double eta, double eta0, double tau0, const InitialConditionParameters *ic)
+{
+    // eta0 < 0: nucleus A, eta0 > 0: nucleus B; the outer width applies beyond the peak
+    double w1 = ic->etaBaryonWidthOuter, w2 = ic->etaBaryonWidthInner;
+    double norm = 2.0/(sqrt(2.0*M_PI)*tau0*(w1 + w2));
+    bool outer = (eta0 < 0) ? (eta < eta0) : (eta > eta0);
+    double arg = (eta - eta0)/(outer ? w1 : w2);
+    return norm*exp(-arg*arg/2.0);
+}
+
+static void readThickness(const char *fname, int n, std::vector<double> &T)
+{
+    FILE *fp = fopen(fname, "r");
+    if (fp == NULL) {
+        fprintf(stderr, "Cannot open thickness file %s\n", fname);
+        exit(-1);
+    }
+    T.resize((size_t)n*n);
+    for (int i = 0; i < n*n; ++i) {
+        if (fscanf(fp, "%lf", &T[i]) != 1) {
+            fprintf(stderr, "Thickness file %s has fewer than %d x %d values\n", fname, n, n);
+            exit(-1);
+        }
+    }
+    fclose(fp);
+}
+
+// index on the thickness grid of a hydro cell coordinate x, or -1 outside; exits if x is not a grid point
+static int thicknessIndex(double x, const InitialConditionParameters *ic)
+{
+    double r = x/ic->thicknessGridSpacing + (ic->thicknessGridPoints - 1)/2.0;
+    int idx = (int)lround(r);
+    if (fabs(r - idx) > 1e-6) {
+        fprintf(stderr, "Hydro cell at x = %g fm is not on the thickness grid (spacing %g fm); use a transverse spacing that is a multiple of it and an odd number of cells.\n",
+                x, ic->thicknessGridSpacing);
+        exit(-1);
+    }
+    return (idx < 0 || idx >= ic->thicknessGridPoints) ? -1 : idx;
+}
+
+void setThickness3DInitialCondition(void * latticeParams, void * initCondParams, void * hydroParams) {
+	struct LatticeParameters * lattice = (struct LatticeParameters *) latticeParams;
+	struct InitialConditionParameters * ic = (struct InitialConditionParameters *) initCondParams;
+	struct HydroParameters * hydro = (struct HydroParameters *) hydroParams;
+
+	int nx = lattice->numLatticePointsX;
+	int ny = lattice->numLatticePointsY;
+	int nz = lattice->numLatticePointsRapidity;
+	double dx = lattice->latticeSpacingX;
+	double dy = lattice->latticeSpacingY;
+	double dz = lattice->latticeSpacingRapidity;
+	double tau0 = hydro->initialProperTimePoint;
+
+	int nT = ic->thicknessGridPoints;
+	std::vector<double> TA, TB;
+	readThickness(ic->thicknessFileA, nT, TA);
+	readThickness(ic->thicknessFileB, nT, TB);
+
+	double NB = 0;
+	for (int i = 0; i < nT*nT; ++i) NB += TA[i] + TB[i];
+	NB *= ic->thicknessGridSpacing*ic->thicknessGridSpacing;
+	double yBeam = acosh(ic->collisionEnergy/2.0);   // as MUSIC: atanh(sqrt(1 - 1/(sqrt(s)/2)^2))
+	printf("T_A, T_B from %s and %s\n", ic->thicknessFileA, ic->thicknessFileB);
+	printf("sqrt(s) = %g GeV, beam rapidity = %g, N_part = int (T_A + T_B) = %g, adjusted baryon number = %g\n",
+	       ic->collisionEnergy, yBeam, NB, NB*ic->baryonNorm);
+
+	// map hydro cells onto the thickness grid
+	std::vector<int> ix(nx), iy(ny);
+	for (int i = 0; i < nx; ++i) ix[i] = thicknessIndex((i - (nx-1)/2.)*dx, ic);
+	for (int j = 0; j < ny; ++j) iy[j] = thicknessIndex((j - (ny-1)/2.)*dy, ic);
+
+	// Far from the fireball the entropy falls off faster in eta_s than the baryon density, leaving
+	// cells with almost no energy but finite n (energy per baryon << m_N), outside the EOS domain.
+	// Cells with e below baryonCutoffEnergyDensity are treated as vacuum (n = 0).
+	double eCut = ic->baryonCutoffEnergyDensity/HBARC;   // fm^-4
+	double totalBaryon = 0, removedBaryon = 0;
+	#pragma omp parallel for reduction(+:totalBaryon,removedBaryon)
+	for(int k = 2; k < nz+2; ++k) {
+		double eta = (k-2 - (nz-1)/2.)*dz;
+		double fA = 0, fB = 0;
+		if (fabs(eta) < yBeam) {
+			double H = etaPlateauProfile(eta, ic);
+			fA = (1. - eta/yBeam)*H;
+			fB = (1. + eta/yBeam)*H;
+		}
+		double gA = etaBaryonProfile(eta, -fabs(ic->etaBaryonPeak), tau0, ic);
+		double gB = etaBaryonProfile(eta,  fabs(ic->etaBaryonPeak), tau0, ic);
+
+		for(int i = 2; i < nx+2; ++i) {
+			for(int j = 2; j < ny+2; ++j) {
+				int s = columnMajorLinearIndex(i, j, k, nx+4, ny+4);
+				double ta = 0, tb = 0;
+				if (ix[i-2] >= 0 && iy[j-2] >= 0) {
+					ta = TA[(size_t)ix[i-2]*nT + iy[j-2]];
+					tb = TB[(size_t)ix[i-2]*nT + iy[j-2]];
+				}
+				double nb = physics.baryon ? ic->baryonNorm*(ta*gA + tb*gB) : 0.0;
+				double ed;
+				if (ic->initializeWithEntropy) {
+					double sd = (ta*fA + tb*fB)*ic->entropyFactor;      // fm^-3
+					ed = energyDensityFromEntropy(sd, nb);
+				} else {
+					ed = (ta*fA + tb*fB)*ic->entropyFactor/HBARC;       // fm^-4
+				}
+				ed = fmax(1e-12, ic->energyNorm*ed);
+				if (ed < eCut) {
+					removedBaryon += nb;
+					nb = 0;
+				}
+
+				e[s] = (PRECISION) ed;
+				rhob[s] = (PRECISION) nb;
+				p[s] = equilibriumPressure(e[s], rhob[s]);
+				totalBaryon += nb;
+			}
+		}
+	}
+	printf("baryon number on the hydro grid: tau_0 int n dx dy d eta = %g (%.2e of it removed in cells with e < %g GeV/fm^3)\n",
+	       (totalBaryon + removedBaryon)*tau0*dx*dy*dz, removedBaryon/(totalBaryon + removedBaryon), ic->baryonCutoffEnergyDensity);
+}
+
+/**************************************************************************************************************************************************/
 // Monte carlo Glauber initial energy density distribution
 /**************************************************************************************************************************************************/
 void setMCGlauberInitialCondition(void * latticeParams, void * initCondParams, void * hydroParams, const char *rootDirectory) {
@@ -1076,6 +1214,14 @@ void setInitialConditions(void * latticeParams, void * initCondParams, void * hy
         case 16:{
             printf("(1+1)D longitudinal expansion...\n");
             setLongitudinalExpansionInitialCondition(latticeParams, initCondParams, hydroParams);
+            return;
+        }
+        case 17:{
+            printf("3D Glauber from thickness functions T_A, T_B (as MUSIC Initial_profile 11)...\n");
+            setThickness3DInitialCondition(latticeParams, initCondParams, hydroParams);
+            setFluidVelocityInitialCondition(latticeParams, hydroParams);
+            setNbmuInitialCondition(latticeParams, initCondParams, hydroParams);
+            setPimunuInitialCondition(latticeParams, initCondParams, hydroParams);
             return;
         }
 		default: {
