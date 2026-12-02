@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-#include <ctime>
+#include <chrono>
 #include <iostream>
 #include <vector>
 
@@ -201,7 +201,7 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   int kctr = (nz % 2 == 0) ? ncz/2 : (ncz-1)/2;
   int sctr = columnMajorLinearIndex(ictr, jctr, kctr, ncx, ncy);
 
-  std::clock_t t1,t2;
+  std::chrono::steady_clock::time_point t1, t2;
 
   double totalTime = 0;
   int nsteps = 0;
@@ -268,7 +268,7 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
     //* Evolution by Runge-Kutta
     //************************************************************************************/
 
-    t1 = std::clock();
+    t1 = std::chrono::steady_clock::now();
 
     //=======================================================
     //*  dynamical sources
@@ -291,8 +291,8 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
     //*  Info
     //=======================================================
       
-    t2 = std::clock();
-    double delta_time = (t2 - t1) / (double)(CLOCKS_PER_SEC / 1000);
+    t2 = std::chrono::steady_clock::now();
+    double delta_time = std::chrono::duration<double, std::milli>(t2 - t1).count(); // wall time [ms]
     if ((n-1) % physics.outputEveryNSteps == 0) printf("(Elapsed time: %.3f ms)\n",delta_time);
     totalTime+=delta_time;
     ++nsteps;

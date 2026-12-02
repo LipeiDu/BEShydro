@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare BEShydro runs of the manual's validation tests with their reference solutions.
+"""Compare BEShydro runs of the validation tests (docs/validation.md) with their reference solutions.
 
     tests/validation/run.sh ./beshydro /tmp/val          # run the tests
     python3 tests/validation/validate.py /tmp/val        # compare, print a summary

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run the validation tests of the user manual (docs/BEShydro_User_Manual.pdf, Sec. 5).
+# Run the validation tests described in docs/validation.md.
 #
 #   tests/validation/run.sh <beshydro-binary> <results-dir> [test ...]
 #   python3 tests/validation/validate.py <results-dir>

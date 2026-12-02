@@ -2,9 +2,9 @@
 
 This page collects the standard tests of **BEShydro**: comparisons with exact and semi-analytic
 solutions of relativistic (dissipative) fluid dynamics and with the independent code MUSIC. They
-are the tests of Sec. 5 of the [user manual](BEShydro_User_Manual.pdf) and of
-[arXiv:1906.11181](https://arxiv.org/abs/1906.11181), set up so that each one is a configuration
-directory in [`tests/validation/`](../tests/validation) and needs no change to the source code.
+are the tests of [arXiv:1906.11181](https://arxiv.org/abs/1906.11181) and of the former user manual,
+set up so that each one is a configuration directory in [`tests/validation/`](../tests/validation)
+and needs no change to the source code (see the [user guide](user-guide.md) for the configuration keys).
 
 In every figure the reference solution is drawn as a thick translucent line and the BEShydro result
 as a dashed line of the same colour.

@@ -1,0 +1,106 @@
+# BEShydro code overview
+
+Notes for working on the code. For running it see the [user guide](user-guide.md); for the tests see
+[validation.md](validation.md).
+
+## Repository layout
+
+```
+CMakeLists.txt          build (GSL, libconfig, OpenMP)
+rhic/src, rhic/include  the code
+rhic/freezeout          freeze-out surface finder (Cornelius); #included into HydroPlugin.cpp
+rhic-conf/              documented example configuration
+eos/                    equation-of-state tables (neosb = NEOS-B, EOS3 = conformal with baryons)
+input/                  transport-coefficient tables, initial profiles
+tests/regression/       small runs used to check that changes do not alter results
+tests/validation/       the validation tests (configs, reference data, validate.py, figures.py)
+tests/Plotting/         original Mathematica notebooks of the validation tests
+tests/Gubser-test, tests/MUSIC-test   input and reference data of the validation tests
+docs/                   this documentation
+```
+
+## Source files
+
+| file | content |
+|---|---|
+| `Run.cpp` | `main()`: command line, configuration, output directory |
+| `CommandLineArguments.cpp`, `Properties.cpp`, `LatticeParameters.cpp`, `InitialConditionParameters.cpp`, `HydroParameters.cpp` | reading the three `.properties` files |
+| `Physics.cpp`, `Physics.h` | run-time physics/numerics/output options, global `physics` struct |
+| `HydroPlugin.cpp` | `run()`: allocation, initialization, time loop, output, freeze-out |
+| `DynamicalVariables.cpp/.h` | variable layout, memory, $T^{\tau\mu}$/$N^\tau$ from primary variables, ghost cells |
+| `InitialConditions.cpp` | dispatcher, Navier-Stokes initialization, Glauber/MC-Glauber, file input, dynamical sources |
+| `TestInitialConditions.cpp` | analytic and test initial conditions (Bjorken, Gubser, Sod, ...) |
+| `GlauberModel.cpp`, `MonteCarloGlauberModel.cpp` | nuclear thickness, wounded nucleons |
+| `FullyDiscreteKurganovTadmorScheme.cpp` | Runge-Kutta step: `rungeKutta2()` and the Euler-step kernels |
+| `SemiDiscreteKurganovTadmorScheme.cpp` | KT numerical flux: limiter, half-site extrapolation, flux functions, propagation speeds |
+| `SourceTerms.cpp` | source terms of $T^{\tau\mu}$, $N^\tau$ (Milne geometry, dissipative gradients) and the relaxation equations of $\pi^{\mu\nu}$, $\Pi$, $n^\mu$ |
+| `PrimaryVariables.cpp` | root solver: $(\mathcal{E}, n, u^\mu)$ from the conserved variables |
+| `RegulationScheme.cpp` | regulation of dissipative currents in dilute regions |
+| `EquationOfState.cpp` | EOS tables and functions $\mathcal{P}, T, \mu_B/T, c_s^2, \partial\mathcal{P}/\partial\mathcal{E}, \partial\mathcal{P}/\partial n$ |
+| `TransportCoefficients.cpp` | $\zeta/s(T)$, $\kappa_B$ parametrizations |
+| `DynamicalSources.cpp` | external source terms (initial condition 13) |
+| `FileIO.cpp` | writing snapshots |
+
+## Evolved variables
+
+All components have a fixed slot (`DynamicalVariables.h`); components of switched-off currents stay zero.
+
+| index | variable |
+|---|---|
+| 0–3 | $T^{\tau\tau}, T^{\tau x}, T^{\tau y}, T^{\tau\eta}$ |
+| 4–13 | $\pi^{\tau\tau}, \pi^{\tau x}, \pi^{\tau y}, \pi^{\tau\eta}, \pi^{xx}, \pi^{xy}, \pi^{x\eta}, \pi^{yy}, \pi^{y\eta}, \pi^{\eta\eta}$ |
+| 14 | $\Pi$ |
+| 15 | $N^\tau$ |
+| 16–19 | $n^\tau, n^x, n^y, n^\eta$ |
+
+Arrays are stored column-major including two ghost cells on each side,
+`s = columnMajorLinearIndex(i, j, k, nx+4, ny+4)` with interior cells `i = 2 … nx+1`. Ghost cells copy
+the nearest interior cell (outflow boundaries).
+
+## One time step
+
+`rungeKutta2()` (Heun's method):
+
+1. **Predictor.** `eulerStepKernelSource` (local source terms, including the relaxation equations) and
+   `eulerStepKernelX/Y/Z` (KT fluxes plus gradient terms of the dissipative currents) give `qS = q + Δτ·L(q)`.
+2. `setInferredVariablesKernel(qS)`: root solver for $\mathcal{E}$, $n$, $u^\mu$; then
+   `regulateDissipativeCurrents` and `setGhostCells`.
+3. **Corrector.** The same kernels evaluated on `qS`, then `convexCombinationEulerStepKernel` forms
+   `Q = (q + qS + Δτ·L(qS))/2`, followed again by the root solver, regulation and ghost cells.
+
+The KT flux (`flux()`) reconstructs the conserved variables at cell interfaces with the generalized
+minmod limiter (`fluxLimiterTheta`) and needs the flow velocity there, so it calls the root solver on the
+reconstructed states. If a reconstructed state has no physical solution (typically next to a steep,
+dilute edge), that interface falls back to first order; the number of such interfaces is printed at the
+end of the run. If a cell average has no solution, the run stops and prints the cell and its state.
+
+## Making changes
+
+* **Run the regression suite before and after a change.** Results are deterministic and independent of
+  the number of threads, so a refactoring should give `0 problems` with `--rtol 0`:
+
+  ```bash
+  tests/regression/run.sh ./beshydro /tmp/ref     # with the old build
+  tests/regression/run.sh ./beshydro /tmp/new     # with the new build
+  python3 tests/regression/compare.py /tmp/ref /tmp/new --rtol 0
+  ```
+
+  For a change that is meant to alter results, look at which cases and where (e.g. only dilute cells),
+  and rerun the validation tests.
+* **A new configuration key:** add it to the struct and loader of the corresponding file
+  (`Physics.cpp` for physics/numerics/output), give it a default that keeps the old behaviour, and
+  document it in `rhic-conf/` and the user guide.
+* **A new initial condition:** write `setXxxInitialCondition()` in `InitialConditions.cpp` (or
+  `TestInitialConditions.cpp` for test setups), declare it in `InitialConditions.h`, and add a `case` in
+  `setInitialConditions()`. Set $\mathcal{E}$, $\mathcal{P}$, $n$ and $u^\mu$ on the interior cells;
+  dissipative currents may be left at zero or set via the Navier-Stokes helpers.
+* **A new output variable:** add it to the table in `outputArray()` in `HydroPlugin.cpp`.
+* **Physics switches** are read through the global `physics` (`physics.shear`, `physics.eos`, …); there
+  are no compile-time switches.
+
+## Known limitations
+
+* Milne coordinates only; `coordinates = "cartesian"` merely removes the geometric source terms and is
+  allowed for ideal fluids with a single cell in $\eta_s$.
+* The freeze-out finder works only for (2+1)D and (3+1)D grids.
+* $\eta/s$ is constant; $\zeta/s(T)$ is fixed to the parametrization in `TransportCoefficients.cpp`.
