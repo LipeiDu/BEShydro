@@ -119,8 +119,11 @@ void loadPhysicsOptions(config_t *cfg, const char *configDirectory)
 
 	getIntegerProperty(cfg, "outputEveryNSteps", &physics.outputEveryNSteps, 100);
 	getIntegerProperty(cfg, "freezeoutEveryNSteps", &physics.freezeoutEveryNSteps, 10);
-	if (physics.outputEveryNSteps < 1 || physics.freezeoutEveryNSteps < 1) {
-		fprintf(stderr, "outputEveryNSteps and freezeoutEveryNSteps must be >= 1.\n");
+	getIntegerProperty(cfg, "freezeoutCellStepX", &physics.freezeoutCellStepX, 1);
+	getIntegerProperty(cfg, "freezeoutCellStepEta", &physics.freezeoutCellStepEta, 1);
+	if (physics.outputEveryNSteps < 1 || physics.freezeoutEveryNSteps < 1
+	    || physics.freezeoutCellStepX < 1 || physics.freezeoutCellStepEta < 1) {
+		fprintf(stderr, "outputEveryNSteps, freezeoutEveryNSteps, freezeoutCellStepX and freezeoutCellStepEta must be >= 1.\n");
 		exit(-1);
 	}
 

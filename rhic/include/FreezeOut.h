@@ -4,55 +4,39 @@
 //          By Dennis Bazow, Lipei Du, Derek Everett and Ulrich Heinz               //
 //**********************************************************************************//
 
-
 #ifndef FREEZEOUT_H
 #define FREEZEOUT_H
 
-#include <stdlib.h>
-#include <stdio.h> // for printf
+#include <fstream>
+#include <vector>
 
 #include "DynamicalVariables.h"
 
-using namespace std;
-
-class FO_Element {
-private:
-    
+// Finds the constant-energy-density surface between two stored time slices of a coarse grid
+// (every stepX-th cell in x and y, every stepEta-th cell in eta_s) and appends it to a file.
+class FreezeOutFinder {
 public:
-    //covariant freezeout cell coordinates
-    PRECISION tau;
-    PRECISION x;
-    PRECISION y;
-    PRECISION eta;
-    
-    //covariant freezeout area normal vector
-    PRECISION dat;
-    PRECISION dax;
-    PRECISION day;
-    PRECISION dan;
-    
-    //contravariant flow velocity
-    PRECISION ux;
-    PRECISION uy;
-    PRECISION un;
-    
-    //energy density in fm^-4
-    PRECISION E;
-    //temperature in fm^-1
-    PRECISION T;
-    //thermal pressure in fm^-4
-    PRECISION P;
-    
-    //five (indep) contravariant components of shear stress
-    PRECISION pixx;
-    PRECISION pixy;
-    PRECISION pixn;
-    PRECISION piyy;
-    PRECISION piyn;
-    
-    //the bulk viscous pressure
-    PRECISION Pi;
-    
+    FreezeOutFinder(int nx, int ny, int nz, double dx, double dy, double dz, double dtau,
+                    int stepX, int stepEta, double eFreeze, const char *fileName);
+    ~FreezeOutFinder();
+
+    // store the current hydro state (time tau) and search the hypercubes back to the previous one
+    void step(double tau);
+
+    long elements;      // surface elements written so far
+    int dim;            // 4: (3+1)D, 3: (2+1)D, 0: finder disabled
+
+private:
+    void store(std::vector<double> &slice);
+    void find(double tauCurr);
+
+    int nx, ny, nz, sx, sz, nxc, nyc, nzc;
+    double dx, dy, dz, dtau, eF, tauPrev;
+    bool havePrev;
+    std::vector<double> prev, curr;
+    std::ofstream file;
 };
+
+long checkForCellsAboveTc(int nx, int ny, int nz, double freezeoutEnergyDensity, PRECISION *e);
 
 #endif

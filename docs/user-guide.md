@@ -52,7 +52,9 @@ coefficient tables and initial profiles (`input/`, `tests/`) are read relative t
 threads is set with `OMP_NUM_THREADS`; results do not depend on it.
 
 A run stops after `numProperTimePoints` steps or once all cells have dropped below the freeze-out
-energy density.
+energy density; the log then ends with "All cells have dropped below freezeout energy density" or
+"Step limit reached before all cells dropped below the freezeout energy density". Progress lines
+(every `outputEveryNSteps` steps) appear in the log as they are written.
 
 ## Configuration
 
@@ -130,7 +132,9 @@ $\tau_\Pi = (\zeta/s)/[15(1/3-c_s^2)^2 T]$, $\lambda_{\Pi\pi} = 8(1/3-c_s^2)/5$.
 | `fluxLimiterTheta` | generalized minmod limiter, $1 \le \theta \le 2$ | 1.8 |
 | `regulation` | regulate dissipative currents where $\mathcal{E} \lesssim 0.15$ GeV/fm$^3$ | 1 |
 | `outputEveryNSteps` | write snapshots every N steps | 100 |
-| `freezeoutEveryNSteps` | call the freeze-out finder every N steps | 10 |
+| `freezeoutEveryNSteps` | freeze-out hypercubes span N time steps (MUSIC: `average_surface_over_this_many_time_steps`) | 10 |
+| `freezeoutCellStepX` | ... and this many cells in $x$ and $y$ (MUSIC: `freeze_Ncell_x_step`) | 1 |
+| `freezeoutCellStepEta` | ... and this many cells in $\eta_s$ (MUSIC: `freeze_Ncell_eta_step`) | 1 |
 | `outputVariables` | list of quantities to write, e.g. `["e", "T", "ux", "pinn"]`; if absent, a set matching the enabled physics | |
 
 Available output variables: `e p seq T rhob alphaB ut ux uy un ttt ttx tty ttn pitt pitx pity pitn
@@ -227,6 +231,14 @@ columns $x$, $y$, $\eta_s$, $\mu_B$, $T$.
 | 29–32 | $n^\tau, n^x, n^y, n^\eta$ |
 
 For (2+1)D grids the $\eta_s$ and $d\Sigma_\eta$ columns are 0.
+
+The surface is searched on hypercubes of `freezeoutEveryNSteps` time steps and `freezeoutCellStepX`
+× `freezeoutCellStepX` × `freezeoutCellStepEta` cells; the fluid variables are interpolated
+multilinearly to each element's centroid. Only two time slices of this coarse grid are kept in memory
+(21 variables each). Hypercubes of 10 time steps give the same $\int d\Sigma_\mu u^\mu$ and
+$\int d\Sigma_\mu u^\mu \mathcal{E}$ as single-step ones to 0.1 % in the regression cases, with
+about a tenth of the elements. The file does not depend on the number of threads. If the run hits
+`numProperTimePoints`, the surface is closed with the last time step.
 
 ## Units
 

@@ -29,6 +29,7 @@ void runHydro(void * latticeParams, void * initCondParams, void * hydroParams, c
 }
 
 int main(int argc, char **argv) {
+    setvbuf(stdout, NULL, _IOLBF, 0);   // progress lines appear in redirected logs as they are written
     
 #ifdef _OPENMP
     int tid = omp_get_max_threads();

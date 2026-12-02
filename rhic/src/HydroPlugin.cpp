@@ -14,8 +14,8 @@
 //for cornelius and writing freezeout file
 #include <fstream>
 #include "../include/Physics.h"
-#include "FreezeOut.cpp"
 #include "Memory.cpp"
+#include "FreezeOut.cpp"
 
 #include "../include/HydroPlugin.h"
 #include "../include/DynamicalVariables.h"
@@ -124,59 +124,15 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   getBaryonDiffusionCoefficientTable();
 
   //************************************************************************************\
-  //* initialize cornelius for freezeout surface finding
+  //* freeze-out surface finder
   //************************************************************************************/
-    
-  //see example_4d() in example_cornelius
-  //this works only for full 3+1 d simulation? need to find a way to generalize to n+1 d
-  int dim = 0;
-  double *lattice_spacing = NULL;
-  if ((nx > 1) && (ny > 1) && (nz > 1))
-  {
-    dim = 4;
-    lattice_spacing = new double[dim];
-    lattice_spacing[0] = dt;
-    lattice_spacing[1] = dx;
-    lattice_spacing[2] = dy;
-    lattice_spacing[3] = dz;
-  }
-  else if ((nx > 1) && (ny > 1) && (nz < 2))
-  {
-    dim = 3;
-    lattice_spacing = new double[dim];
-    lattice_spacing[0] = dt;
-    lattice_spacing[1] = dx;
-    lattice_spacing[2] = dy;
-  }
-  else
-  {
-    printf("simulation is not in 3+1D or 2+1D; freezeout finder will not work!\n");
-  }
-    
-  std::vector<FO_Element> fo_surf;
 
-  double ****energy_density_evoution;
-  energy_density_evoution = calloc4dArray(energy_density_evoution, physics.freezeoutEveryNSteps+1, nx, ny, nz);
-
-  //make an array to store all the hydrodynamic variables for physics.freezeoutEveryNSteps time steps
-  //to be written to file once the freezeout surface is determined by the critical energy density
-  int n_hydro_vars = 21; //u0, u1, u2, u3, e, pi00, pi01, pi02, pi03, pi11, pi12, pi13, pi22, pi23, pi33, Pi, rhob, nb0, nb1, nb2, nb3; T, P and muB are calclated with EoS
-  double *****hydrodynamic_evoution;
-  hydrodynamic_evoution = calloc5dArray(hydrodynamic_evoution, n_hydro_vars, physics.freezeoutEveryNSteps+1, nx, ny, nz);
-
-  //for 3+1D simulations
-  double ****hyperCube4D;
-  hyperCube4D = calloc4dArray(hyperCube4D, 2, 2, 2, 2);
-  //for 2+1D simulations
-  double ***hyperCube3D;
-  hyperCube3D = calloc3dArray(hyperCube3D, 2, 2, 2);
-
-  //open the freezeout surface file
   string fzdir = outputDir;
   fzdir += "/surface.dat";
-  
-  ofstream freezeoutSurfaceFile;
-  freezeoutSurfaceFile.open(fzdir.c_str());
+  FreezeOutFinder freezeout(nx, ny, nz, dx, dy, dz, dt, physics.freezeoutCellStepX,
+                            physics.freezeoutCellStepEta, freezeoutEnergyDensity, fzdir.c_str());
+  printf("freeze-out hypercubes: %d time steps x %d x %d x %d cells\n", physics.freezeoutEveryNSteps,
+         physics.freezeoutCellStepX, physics.freezeoutCellStepX, physics.freezeoutCellStepEta);
 
   //************************************************************************************\
   //* Fluid dynamics initialization
@@ -202,12 +158,11 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   int sctr = columnMajorLinearIndex(ictr, jctr, kctr, ncx, ncy);
 
   std::chrono::steady_clock::time_point t1, t2;
+  bool cooled = false;
 
   double totalTime = 0;
   int nsteps = 0;
 
-  int accumulator1 = 0;
-  int accumulator2 = 0;
   
     
   //************************************************************************************\
@@ -233,37 +188,19 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
     // the freezeout surface file is written in the format which can
     // be read by iS3D : https://github.com/derekeverett/iS3D
     //************************************************************************************/
-    //append the energy density and all hydro variables to storage arrays
-    int nFO = n % physics.freezeoutEveryNSteps;
-
-    if(nFO == 0) //swap in the old values so that freezeout volume elements have overlap between calls to finder
+    // every freezeoutEveryNSteps steps: store the state and search back to the previous one;
+    // stop once a stored slice has no cell above the freeze-out energy density
+    if ((n-1) % physics.freezeoutEveryNSteps == 0)
     {
-      swapAndSetHydroVariables(energy_density_evoution, hydrodynamic_evoution, q, e, u, nx, ny, nz, physics.freezeoutEveryNSteps);
-    }
-    else //update the values of the rest of the array with current time step
-    {
-      setHydroVariables(energy_density_evoution, hydrodynamic_evoution, q, e, u, nx, ny, nz, physics.freezeoutEveryNSteps, n);
+      freezeout.step(t);
+      if (checkForCellsAboveTc(nx, ny, nz, freezeoutEnergyDensity, e) == 0 && n > 1 && n > numberOfSourceFiles)
+      {
+        printf("\nAll cells have dropped below freezeout energy density\n");
+        cooled = true;
+        break;
+      }
     }
 
-    //the n=1 values are written to the it = 2 index of array, so don't start until here
-    int start;
-    if (n <= physics.freezeoutEveryNSteps) start = 2;
-    else start = 0;
-
-    if (dim > 0 && nFO == physics.freezeoutEveryNSteps - 1) // freeze-out finder only works in 2+1D and 3+1D
-        callFOFinder(dim, start, nx, ny, nz, n, t0, dt, t, dx, dy, dz, lattice_spacing, freezeoutEnergyDensity, hyperCube4D, hyperCube3D, energy_density_evoution, hydrodynamic_evoution, freezeoutSurfaceFile, fo_surf, physics.freezeoutEveryNSteps);
-    
-    //if all cells are below freezeout temperature end hydro
-    accumulator1 = 0;
-    accumulator1 = checkForCellsAboveTc(nx, ny, nz, freezeoutEnergyDensity, e);
-      
-    if (accumulator1 == 0) accumulator2 += 1;
-    if (accumulator2 >= physics.freezeoutEveryNSteps+1 && (n > numberOfSourceFiles)) //only break once freezeout finder has had a chance to search/write to file
-    {
-      printf("\nAll cells have dropped below freezeout energy density\n");
-      break;
-    }
-    
     //************************************************************************************\
     //* Evolution by Runge-Kutta
     //************************************************************************************/
@@ -300,7 +237,13 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
     t = t0 + n * dt;
   }
     
+  if (!cooled)
+  {
+    freezeout.step(t);   // close the surface at the last time step
+    printf("\nStep limit reached before all cells dropped below the freezeout energy density\n");
+  }
   printf("Average time/step: %.3f ms\n",totalTime/((double)nsteps));
+  printf("Freeze-out surface: %ld elements\n", freezeout.elements);
   if (vacuumCells > 0 || revertedCells > 0)
     printf("Primary variables: %ld cell updates set to vacuum, %ld without solution kept at previous values.\n", vacuumCells, revertedCells);
   if (fluxFirstOrderFallbacks > 0)
@@ -310,16 +253,9 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   //* Deallocate memory
   //************************************************************************************/
     
-  freezeoutSurfaceFile.close();
     
   freeHostMemory();
   
   printf("freeHostMemory!\n");
     
-  //Deallocate memory used for freezeout finding
-  free4dArray(energy_density_evoution, physics.freezeoutEveryNSteps+1, nx, ny);
-  free5dArray(hydrodynamic_evoution, n_hydro_vars, physics.freezeoutEveryNSteps+1, nx, ny);
-  delete [] lattice_spacing;
-    
-  free4dArray(hyperCube4D, 2, 2, 2);
 }

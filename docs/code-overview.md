@@ -8,7 +8,7 @@ Notes for working on the code. For running it see the [user guide](user-guide.md
 ```
 CMakeLists.txt          build (GSL, libconfig, OpenMP)
 rhic/src, rhic/include  the code
-rhic/freezeout          freeze-out surface finder (Cornelius); #included into HydroPlugin.cpp
+rhic/freezeout          freeze-out surface finder (class FreezeOutFinder, Cornelius); #included into HydroPlugin.cpp
 rhic-conf/              documented example configuration
 eos/                    equation-of-state tables (neosb = NEOS-B, EOS3 = conformal with baryons)
 input/                  transport-coefficient tables, initial profiles

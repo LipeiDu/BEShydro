@@ -51,7 +51,9 @@ struct PhysicsOptions
 
 	// output
 	int  outputEveryNSteps;     // write evolution snapshots every N time steps
-	int  freezeoutEveryNSteps;  // call the freeze-out surface finder every N time steps
+	int  freezeoutEveryNSteps;  // freeze-out hypercubes span N time steps
+	int  freezeoutCellStepX;    // ... and this many cells in x and y
+	int  freezeoutCellStepEta;  // ... and this many cells in eta_s
 	int  numOutputVariables;
 	char outputVariables[32][16];
 };
