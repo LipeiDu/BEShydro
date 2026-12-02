@@ -1,0 +1,50 @@
+//**********************************************************************************//
+//  BEShydro: A (3+1)-dimensional diffusive relativistic hydrodynamic code          //
+//                                                                                  //
+//          By Dennis Bazow, Lipei Du, Derek Everett and Ulrich Heinz               //
+//**********************************************************************************//
+
+#ifndef PHYSICS_H_
+#define PHYSICS_H_
+
+#include <libconfig.h>
+
+// Equation of state choices
+enum EquationOfStateType
+{
+	EOS_NEOS = 0,           // lattice-QCD based NEOS-B with net baryon density (eos/neosb)
+	EOS_CONFORMAL_BARYON,   // massless quark-gluon gas with net baryon density (eos/EOS3)
+	EOS_WB,                 // Wuppertal-Budapest parametrization, no baryon density
+	EOS_CONFORMAL           // p = e/3, no baryon density
+};
+
+// Run-time physics and output options. Filled once at start-up from hydro.properties
+// and read-only afterwards.
+struct PhysicsOptions
+{
+	// which currents are evolved
+	bool shear;            // pi^{mu nu}
+	bool bulk;             // Pi
+	bool baryon;           // net baryon current N^mu (needs an EOS with baryon density)
+	bool baryonDiffusion;  // baryon diffusion current n^mu (requires baryon)
+
+	bool dissipative;      // derived: shear || bulk || baryonDiffusion
+
+	int  eos;              // EquationOfStateType
+
+	bool dynamicalSources; // derived: set when the initial condition uses dynamical sources
+
+	// output
+	int  outputEveryNSteps;     // write evolution snapshots every N time steps
+	int  freezeoutEveryNSteps;  // call the freeze-out surface finder every N time steps
+	int  numOutputVariables;
+	char outputVariables[32][16];
+};
+
+extern PhysicsOptions physics;
+
+void loadPhysicsOptions(config_t *cfg, const char *configDirectory);
+
+const char * equationOfStateName(int eos);
+
+#endif /* PHYSICS_H_ */

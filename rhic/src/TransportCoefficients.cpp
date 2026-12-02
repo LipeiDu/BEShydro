@@ -9,6 +9,7 @@
 
 #include "../include/EquationOfState.h"
 #include "../include/TransportCoefficients.h"
+#include "../include/Physics.h"
 
 #define HBARC 0.197326938
 
@@ -74,7 +75,7 @@ PRECISION baryonDiffusionCoefficientAdscft(PRECISION T, PRECISION rhob, PRECISIO
 
 // Baryon diffusion table from PRL 115 (2015) 202301
 void getBaryonDiffusionCoefficientTable(){
-#ifdef VMU
+    if (!physics.baryonDiffusion) return;
     FILE *filebarycoeff;
     PRECISION temp;
     PRECISION chem;
@@ -96,7 +97,6 @@ void getBaryonDiffusionCoefficientTable(){
     fclose(filebarycoeff);
     
     printf("Baryon diffusion coefficients table is read in.\n");
-#endif
 }
 
 void baryonDiffusionCoefficient(PRECISION T, PRECISION muB, PRECISION * const __restrict__ diffusionCoeff){
@@ -109,7 +109,6 @@ void baryonDiffusionCoefficient(PRECISION T, PRECISION muB, PRECISION * const __
     diffusionCoeff[0] = 0.0;
     diffusionCoeff[1] = 0.0;
     
-#ifdef VMU
     if((100<=T0)&&(T0<419)){
         if((0<=muB0)&&(muB0<400)){
             sigmaBT = InferredPrimaryVariable(T0, muB0, 100., 1., 401, 1., 0, BaryDiffCoeff->sigmaB);
@@ -140,5 +139,4 @@ void baryonDiffusionCoefficient(PRECISION T, PRECISION muB, PRECISION * const __
     
     diffusionCoeff[0] = sigmaBT * T * T; // kappaB in [fm^-2]
     diffusionCoeff[1] = DBT / T; // DB in [fm]
-#endif
 }

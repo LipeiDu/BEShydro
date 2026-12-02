@@ -1,0 +1,1036 @@
+%\documentclass{article}
+\documentclass[preprint,sort&compress,11pt]{elsarticle}
+\usepackage{lipsum}
+
+\makeatletter
+  \long\def\pprintMaketitle{\clearpage
+  \iflongmktitle\if@twocolumn\let\columnwidth=\textwidth\fi\fi
+  \resetTitleCounters
+  \def\baselinestretch{1}%
+  \printFirstPageNotes
+  \begin{center}%
+ \thispagestyle{pprintTitle}%
+   \def\baselinestretch{1}%
+    \Large\@title\par\vskip18pt
+    \normalsize\elsauthors\par\vskip10pt
+    \footnotesize\itshape\elsaddress\par\vskip36pt
+    % \hrule\vskip12pt
+    % \ifvoid\absbox\else\unvbox\absbox\par\vskip10pt\fi
+    % \ifvoid\keybox\else\unvbox\keybox\par\vskip10pt\fi
+    % \hrule\vskip12pt
+    \end{center}%
+  \gdef\thefootnote{\arabic{footnote}}%
+  }
+\makeatother
+
+
+\makeatletter
+\def\ps@pprintTitle{%
+ \let\@oddhead\@empty
+ \let\@evenhead\@empty
+ \def\@oddfoot{\centerline{\thepage}}%
+ \let\@evenfoot\@oddfoot}
+\makeatother
+%\makeatletter \def\ps@pprintTitle{ \let\@oddhead\@empty \let\@evenhead\@empty \def\@oddfoot{\hfill\thepage} \def\@evenfoot{\thepage\hfill}} \makeatother
+
+\usepackage[utf8]{inputenc}
+\usepackage{color}
+%\usepackage{authblk}
+\usepackage{amssymb}
+\usepackage[a4paper, margin=1.3in]{geometry}
+%\usepackage[a4paper, margin=1.5in]{geometry}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=cyan,
+}
+\usepackage{minted}
+\usepackage{etoolbox}
+\usepackage{newunicodechar}
+\newtoggle{inminted}
+\AtBeginEnvironment{minted}{\let\itshape\relax}
+%\newminted{cpp}{frame=lines,framerule=2pt}
+
+\newcommand{\bes}{{\sc BEShydro}}
+\newcommand{\code}[1]{{\color{magenta}\texttt{#1}}}
+\newcommand{\codeline}[1]{\begin{center}{\color{magenta}\texttt{#1}}\end{center}}
+
+\graphicspath{{fig/}}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% document
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\journal{Computer Physics Communications}
+
+\begin{document}
+\thispagestyle{plain}
+
+\begin{frontmatter}
+
+\title{{\sc BEShydro} User Manual}
+\author[1]{Lipei Du\corref{author}}
+\cortext[author] {du.458@osu.edu}
+\address[1]{Department of Physics, The Ohio State University, Columbus, OH 43210-1117, USA}
+\date{\today}
+\end{frontmatter}
+
+\tableofcontents
+
+\newpage
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Introduction}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\bes\ is a (3+1)-dimensional diffusive relativistic hydrodynamic code which solves the equations of motion of second-order Denicol-Niemi-Molnar-Rischke (DNMR) theory, including bulk and shear viscous currents and baryon diffusion currents. This code is based on a CPU version of GPU-VH [1] developed by Ulrich Heinz's group at The Ohio State Uiversity. 
+
+GPU-VH code can be downloaded from \url{https://github.com/bazow/gpu-vh}, and \bes\ from \url{https://github.com/LipeiDu/BEShydro}. Questions and comments can be sent to Lipei Du at \url{du.458@osu.edu}. If you use \bes, please cite the following papers:
+\begin{itemize}
+    \item[] [1] Dennis Bazow, Ulrich W. Heinz and Michael Strickland, {Massively parallel simulations of relativistic fluid dynamics on graphics processing units with CUDA}, Comput.Phys.Commun. 225 (2018) 92-113 [\hyperlink{http://inspirehep.net/record/1482957}{\texttt{arXiv:1608.06577}}];
+    \item[] [2] Lipei Du and Ulrich W. Heinz, {(3+1)-dimensional dissipative relativistic fluid dynamics at non-zero net baryon density}, [\hyperlink{http://inspirehep.net/record/1741415}{\texttt{arXiv:1906.11181}}].
+\end{itemize}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Utilities}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Installation}
+The code can be downloaded from GitHub by running
+\codeline{git clone https://github.com/LipeiDu/BEShydro.git}
+on the command line. The code can be compiled using the \code{Makefile}, which may need modification to work on your machine. First simply typing \code{make clean} can delete object files and executable, and then typing 
+\codeline{make} 
+will compile the code. Before running the code, one should make a new directory called \code{output/} (where the results go), by runing
+\codeline{mkdir output}
+on the command line. Then \bes\ should be ready to run. To run the code, one can run
+\codeline{./beshydro --config rhic-conf/ -o output -h}
+on the command line. Here the configuration files are located under \code{rhic-conf/} (explained below), and outputs will be written in folder \code{output/}.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{File structure}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+The code package consists of several files (\code{Makefile}, \code{README.md} and \code{BEShydro User Manual.pdf}) and folders (\code{eos/}, \code{input/}, \code{tests/}, \code{rhic/} and \code{rhic-conf/}). Folder \code{eos/} has Equation of State (EoS) tables, EOS3 and EOS4 discussed in Ref. [2]. Folder \code{input/} consists of a few folders: \code{coefficients/} with some transport coefficient tables, \code{profiles/} with some initial profiles. Configuration files are in \code{rhic-conf/}, where one can set parameters in \code{hydro.properties}, \code{ic.properties} and \code{lattice.properties} (see Sec. \ref{subsec-setup}). Folder \code{rhic/} contains the \code{.cpp} and \code{.h} files, including \code{freezeout/}, \code{include/} and \code{src/} (see Sec. \ref{sec-code}). Folder \code{tests/} has initial profiles for doing Gubser tests or comparing to other codes. A few Mathematica notebooks are in \code{tests/Plotting/}, with which one can compare the numerical results to semi-analytical solutions to test the code (see Sec. \ref{sec-test}). 
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Accessories}\label{subsec-setup}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Before running the code, one can set up the system by modifying the configuration files in \code{rhic-conf/} and some parameters in the code under \code{rhic/}. In this subsection, we explain how to do this.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Output}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+In \code{outputDynamicalQuantities()} defined in \code{rhic/src/HydroPlugin.cpp},  one can comment out the quantities that don't need to be written in output files under \code{output/}. There are also \code{FREQ}, \code{FOFREQ} and \code{FOTEST} (explained in the code), with \code{FREQ} controlling the code to write the results in \code{output/} every \texttt{FREQ} time steps. Under \code{output/}, after running the code, one will get several \code{X\_Y.dat} files with \code{X} being the name of the quantity and \code{Y} the time step in the format  $(x, y, \eta_s, X)$. \code{surface.dat} is the freezeout surface. As an example:
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    #define FREQ 100
+    void outputDynamicalQuantities(double t, const char *outputDir, 
+    void * latticeParams)
+{
+    output(e, t, outputDir, "e", latticeParams);
+    output(u->ux, t, outputDir, "ux", latticeParams);
+    //output(q->nbn, t, outputDir, "nbn", latticeParams);
+}
+\end{minted}
+In \code{FileIO.cpp}, one can choose if to output distributions at $y=0$ instead of on $(x,y)$ 2D plane, i.e. in the format  $(x, \eta_s, X)$.
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    //#define OUTPUT_SLICE
+\end{minted}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Parameters}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Under \code{rhic-conf/}, there are 3 files containing important parameters:
+\begin{itemize}
+    \item \code{lattice.properties}: here one can set number of lattice points (odd \code{int}) and lattice spacings (\code{float}) in $(\tau, x, y, \eta_s)$;
+    \item \code{ic.properties}: \code{initialConditionType} is used to choose one initial condition (see the file); \code{sourceType} and \code{numberOfSourceFiles} is related to \code{DynamicalSources.cpp} as the initial condition (for dynamical initialization only, see Sec. \ref{sec-dynamical}); other parameters will be explained below when used in the tests;
+    \item \code{hydro.properties}: \code{initialProperTimePoint} to set $\tau_0$ (the initial time to start hydrodynamics); \code{shearViscosityToEntropyDensity} is $\eta/s$ (the specific viscosity); \code{freezeoutTemperatureGeV} is the freezeout temperature in GeV; also there are parameters for how to initialize shear stress and bulk pressure.
+\end{itemize}
+Under \code{rhic/include/}, there are some \code{.h} files, where one can specify some physical or numerical parameters (the ones in \code{EquationOfState.h} and \code{DynamicalVariables.h} will be discussed seperately below):
+\begin{itemize}
+    \item \code{FluxLimiter.h}: the parameter \code{THETA} is the flux limiter parameter $\theta_\mathrm{f}$ (see Refs. [1, 2]);
+    \item \code{LatticeParameters.h}: \code{N\_GHOST\_CELLS} etc. set the number of ghost cells, which should not be changed;
+    \item \code{TransportCoefficients.h}: here one can set most of the transport coefficients.
+\end{itemize}
+Under \code{rhic/src/}, there are \code{.cpp} files, where some parameters lie in.
+\begin{itemize}
+    \item \code{HydroPlugin.cpp}: \code{FREQ}, \code{FOFREQ} and \code{FOTEST} (explained above and in the code);
+    \item \code{PrimaryVariables.cpp}: \code{MAX\_ITERS} sets the maximum iterations in root-finding, and \code{Method\_Newton} specifies if one uses Newton method to find the root;
+    \item \code{SourceTerms.cpp}: \code{USE\_CARTESIAN\_COORDINATES} sets Christoffel symbols to be 0 (in ideal hydrodynamics), \code{MINMOD\_FOR\_U\_AND\_P} uses the flux limiter to calculate derivatives for flow velocity and pressure;
+    \item \code{TransportCoefficients.cpp}: here one can set transport coefficients of bulk pressure.
+\end{itemize}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Equation of State}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Here we explain how the EoS is chosen (in \code{EquationOfState.cpp}), for which we first choose in \code{EquationOfState.h} if to use a conformal EoS
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+//#define CONFORMAL_EOS
+\end{minted}
+and in \code{DynamicalVariables.h} if to use an EoS with or without baryon density
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+#define EOS_with_baryon
+\end{minted}
+
+When \code{EOS\_with\_baryon} is on, \code{getEquationOfStateTable()} will read in tables of $T(e, n), p(e, n), \mu/T((e, n)), \partial p/\partial n$ for EOS2 or EOS4, depending on if \code{CONFORMAL\_EOS} is on. Functions \code{primaryVariablesEOS()} and \code{primaryVariablesConformalEOS()} are used for bilinear interpolation for any of these four quantities tabulated. When it is off, then EOS1 or EOS3 will be used, with $p=p(e)$, both of which are either analytical (interpolated) functions. EOS3 (WB EoS) in the form of $f(e)$ is only directly used in \code{InitialCondition.cpp}, otherwise $f(e)$ is called in $F(e, n)$ (defined in \code{EquationOfState.cpp}) so that these functions can work for both with and without baryon density cases.
+
+Those functions like $F(e, n)$ used for both with and without baryon density cases include \code{equilibriumEntropy()}, \code{chemicalPotentialOverT()}, \code{equilibriumPressure()} and \code{effectiveTemperature()}, corresponding to $s, \mu/T, p, T$, and also derivatives including \code{dPdRhob()}, \code{dPdE()}, \code{dPdT()} and \code{speedOfSoundSquared()}, corresponding to $\partial p/\partial n, \partial p/\partial e, \partial p/\partial T, c_s^2$. They are either analytically or numerically calculated. When numerical calculation is needed, usually it needs bilinear interpolation, which is done by \code{primaryVariablesConformalEOS()} or \code{primaryVariablesEOS()} (slight differences exist because of the differences in the tables). A function \code{getPrimaryVariablesCombo()} is desigend to returned $p, T, \mu/T$ together, since sometimes they are needed at the same time (especially for Hydro+, see Sec. \ref{sec:hydroplus}; also, for example, when $(\partial P/\partial T)_n$ is needed). Most of these functions have the structure (both inputs and outputs are in inits of [fm])
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+PRECISION equilibriumPressure(PRECISION e, PRECISION rhob) {
+#ifndef EOS_with_baryon
+#ifndef CONFORMAL_EOS
+    return equilibriumPressureWB(e); //EOS2
+#else
+    return e/3; //EOS1
+#endif
+#else
+#ifndef CONFORMAL_EOS
+    return primaryVariablesEOS(e, fabs(rhob), EOState->Pressure); //EOS4
+#else
+    return e/3; //EOS3
+#endif
+#endif
+}
+\end{minted}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Other tools}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Before we explain all the important functions, here we first briefly mention some \code{.cpp} files serving as accessories. Note: Files \code{DynamicalSources.cpp}, \code{HydroPlus.cpp}, \code{ToyJetClass.cpp} are for some specific undergoing studies by the author's group (please leave them untouched at this point).
+
+Copyright information is in \code{BEShydroLOGO.cpp}. Parameter setup is in a few files: \code{InitialConditionParameters.cpp}, \code{InitialCondition ParameterTest.cpp}, \code{LatticeParameters.cpp}, \code{LatticeParameterTest.cpp}, \code{Hydro Parameters.cpp} and \code{HydroParameterTest.cpp} (also \code{CommandLineArguments.cpp} and \code{Properties.cpp}). Some transport coefficients in \code{TransportCoefficients.cpp}. Print out result files in \code{FileIO.cpp} and \code{HydroAnalysis.cpp}. Initial conditions in \code{Initial Conditions.cpp}, \code{GlauberModel.cpp} and \code{MonteCarloGlauberModel.cpp}. 
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Code design}\label{sec-code}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+The main structure of the code is programmed in \code{Run.cpp} and \code{HydroPlugin.cpp}. The main function \code{main()} is in \code{Run.cpp}, where the parameters are set from configuration files under \code{rhic-conf/}, and the code starts by calling function \code{run()} in \code{HydroPlugin.cpp}, which contains all functions needed to run a hydrodynamic simulation. 
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Allocation and initialization}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+In \code{HydroPlugin.cpp}, function \code{run()} sets up the simulation:
+\begin{itemize}
+    \item[-] \code{LatticeParameters, InitialConditionParameters, HydroParameters}: to initialize grid spacing, grid number and physical parameters;
+    \item[-] \code{allocateHostMemory(nElements)} (in \code{DynamicalVariables.cpp}): allocate memory for all useful variables, where \code{nElements} is the total number of grids;
+    \item[-] \code{getEquationOfStateTable()} (in \code{EquationOfState.cpp}): read in relevant Equation of State tables when needed;
+    \item[-] \code{getBaryonDiffusionCoefficientTable()} (in \code{TransportCoefficients.cpp}): read in tables of baryon diffusion coefficient when necessary;
+    \item[-] \code{setInitialConditions()} (in \code{InitialConditions.cpp}): using different physical or simple initial conditions, this function initializes the arrays of energy density, baryon density and pressure with EoS, also shear stress, bulk pressure and baryon diffusion sometimes if necessary;
+    \item[-] \code{setConservedVariables()} (in \code{DynamicalVariables.cpp}): using the initialized quantities above, this function initializes energy-momentum tensor, baryon current, temperature, chemical potential and entropy density, with functions defined in \code{EquationOfState.cpp}; also quantities of the previous step, like $u^\mu, {\cal E}, T$ etc, are initialized.
+    \item[-] \code{setGhostCells()} (in \code{DynamicalVariables.cpp}): initialize ghost cells at the edge to take care of derivatives (see Ref. [1]).
+\end{itemize}
+\subsection{Runge-Kutta Kurganov-Tadmor algorithm}
+This part runs the loop for \code{nt} times to evolve the system in time, which is the most important part of the code:
+\begin{itemize}
+    \item[-] \code{outputDynamicalQuantities()} (in \code{HydroPlugin.cpp}): output dynamical quantities every \code{FREQ} time steps;
+    \item[-] \code{rungeKutta2()} (in \code{FullyDiscreteKurganovTadmorScheme.cpp}): the numerical method ``two-step Runge-Kutta Kurganov-Tadmor algorithm" solving the hydrodynamic equations of motion is in this function (explained below);
+    \item[-] \code{setCurrentConservedVariables()} (in \code{DynamicalVariables.cpp}): call function \code{swap(arr1, arr2)} in the same file, mainly to swap \code{q} and \code{Q}.
+\end{itemize}
+The Runge-Kutta Kurganov-Tadmor algorithm \code{rungeKutta2()} is carried out in file \code{FullyDiscreteKurganovTadmorScheme.cpp}, which solves the first-order flux-conserving form,
+\begin{equation}
+    \partial_\tau q + \partial_x (v^x q) + \partial_y (v^y q) + \partial_\eta (v^\eta q) = S_q\;.\label{eq-flux}
+\end{equation}
+All the equations of motion evolved in \bes\ can be written in the form above and solved in the same way (see Refs. [1, 2]). 
+
+In function \code{rungeKutta2()}, the two-step Runge-Kutta algorithm is carried out as follows. First, run the predicted step to estimate the slope of the variables at the current time step $\tau_n$:
+\begin{itemize}
+    \item[-] \code{eulerStepKernelSource()}, \code{eulerStepKernelX()} etc. (see Ref. [1,2]);
+    \item[-] \code{setInferredVariablesKernel()} (in \code{PrimaryVariables.cpp}): this function is used to do root-finding, getting energy, pressure etc. from \code{qS};
+    \item[-] \code{regulateDissipativeCurrents()} (in \code{RegulationScheme.cpp}): regulate dissipative currents;
+    \item[-] \code{setGhostCells()} (in \code{DynamicalVariables.cpp}, same as above). 
+\end{itemize}
+Second, run the corrected step to estimate the corrected slope at time $\tau_n+\Delta \tau$:
+\begin{itemize}
+    \item[-] \code{eulerStepKernelSource()}, \code{eulerStepKernelX()} etc. again;
+    \item[-] \code{convexCombinationEulerStepKernel()} (in the same file): average predicted and corrected slopes for the conserved variables;
+    \item[-] \code{swapFluidVelocity()} and \code{swapPrimaryVariables()}\\ (in \code{DynamicalVariables.cpp});
+    \item[-] \code{setInferredVariablesKernel()}: calculated energy density etc.;
+    \item[-] \code{regulateDissipativeCurrents()}: regulate dissipative currents;
+    \item[-] \code{setGhostCells()};
+\end{itemize}
+
+In \code{eulerStepKernelSource()}, \code{eulerStepKernelX()} etc., functions calculating source terms \code{loadSourceTerms2}, \code{loadSourceTermsX} etc. are called, which are defined in \code{SourceTerms.cpp}. These source terms contain terms $\partial_i (v^i q)$ and $S_q$ in Eq. (\ref{eq-flux}) (see Refs. [1,2] for details). In Appendix of \bes~ paper, the source terms are listed: $I^\tau_2, I^x_2, I^y_2, I^\eta_2$ and $J^\tau_2$ are calculated in \code{loadSourceTerms2}, $I^\tau_x, I^x_x, I^y_x, I^\eta_x$ and $J^\tau_x$  in \code{loadSourceTermsX}, $I^\tau_y, I^x_y, I^y_y, I^\eta_y$ and $J^\tau_y$ in  \code{loadSourceTermsY}, and $I^\tau_\eta, I^x_\eta, I^y_\eta, I^\eta_\eta$ and $J^\tau_\eta$ in \code{loadSourceTermsZ}. For dissipative components, the souce terms $S^\Pi_2$, $S^n_2$, and $S^\pi_2$ are all calculated in \code{setDissipativeSourceTerms} and loaded by \code{loadSourceTerms2}.
+
+To calculate $\partial_i (v^i q)$ and $S_q$, function \code{setNeighborCellsJK2()} is called, where each cell together with its 4 neighbors cells, are stored in some arrays. Besides, \code{flux()} is called, where several files \code{FluxFunctions.cpp}, \code{FluxLimiter.cpp},\\ \code{HalfSiteExtrapolation.cpp}, \code{LocalPropagationSpeed.cpp}, \code{SpectralRadius.cpp}, \code{SemiDiscreteKurganovTadmorScheme.cpp} are involved.
+
+The root-solver in \code{setInferredVariablesKernel()} (defined in \code{PrimaryVariables.cpp}) calls \code{getInferredVariables{}}, which works for both with and without baryon (w/ or wo/ Hydro+, see Sec. \ref{sec:hydroplus}) cases (clips below showing the main structure)
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+void getInferredVariables() {
+
+    //******************************************
+    // SECTION I: baryon evolution is off
+    //******************************************
+#ifndef RootSolver_with_Baryon // Root Solver without Baryon
+    *e = energyDensityFromConservedVariables2();
+    
+    
+    //******************************************
+    // SECTION II: baryon evolution is on, but no slow modes
+    //******************************************
+#else // RootSolver_with_Baryon
+#ifndef HydroPlus // HydroPlus
+
+    //************** Newton method ******************
+#ifdef Method_Newton
+    v0 = velocityFromConservedVariables();
+    u0 = utauFromConservedVariables();
+    
+    //*************** non-Newton method **************
+#else
+    v0 = velocityIterationFromConservedVariables();
+    u0 = utauIterationFromConservedVariables();
+#endif
+    
+    //*******************************************
+    // SECTION III: baryon evolution is on, slow modes are evolved
+    //*******************************************
+#else // HydroPlus
+    InferredVariablesVelocityIterationHydroPlus();
+    InferredVariablesUtauIterationHydroPlus();
+#endif // HydroPlus
+#endif // RootSolver_with_Baryon
+}
+\end{minted}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Free memory and cleanup}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+After the evolution is finished, the code deallocate the memory:
+\begin{itemize}
+    \item[-] \code{freeHostMemory()} (in \code{DynamicalVariables.cpp})
+\end{itemize}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Code validation}\label{sec-test}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+In this section, we show how to do a few tests of the code. The users can rerun these tests after changing the code to make sure nothing is messed up. The Mathematica notebooks that make plots comparing the numerical results and semi-analytical ones are in \code{tests/Plotting/}.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{The Riemann problem}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+To set up the code and run the Riemann problem test done in Ref. [2], under \code{rhic-conf/}, modify \code{lattice.properties}, \code{ic.properties} and \code{hydro.properties} in the following way:
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    numLatticePointsX=401
+    numLatticePointsY=1
+    numLatticePointsRapidity=1
+    numProperTimePoints=2000
+    latticeSpacingX=0.05
+    latticeSpacingY=0.05
+    latticeSpacingRapidity=0.05
+    latticeSpacingProperTime=0.005
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    initialConditionType=5
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    initialProperTimePoint=0.5
+\end{minted}
+
+Under \code{rhic/src/} modify the following \code{.cpp} files: for \code{SourceTerms.cpp}, use
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    #define USE_CARTESIAN_COORDINATES
+\end{minted}
+for \code{HydroPlugin.cpp},
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    #define FREQ 50
+    output(p, t, outputDir, "p", latticeParams);
+    output(u->ux, t, outputDir, "ux", latticeParams);
+    output(u->ut, t, outputDir, "ut", latticeParams);
+    output(rhob, t, outputDir, "rhob", latticeParams);
+\end{minted}
+
+Under \code{rhic/include/} modify the following \code{.h} files:
+for \code{EquationOfState.h}, use conformal EoS
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    #define CONFORMAL_EOS
+\end{minted}
+for \code{FluxLimiter.h}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    #define THETA 1.0
+\end{minted}
+for \code{DynamicalVariables.h}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    //#define PIMUNU
+    //#define PI
+    #define NBMU
+    //#define VMU
+    #define RootSolver_with_Baryon
+    //#define EOS_with_baryon
+\end{minted}
+
+Run the code and run the notebook \code{tests/Plotting/Test\_Riemann.nb}, one should get Fig. \ref{fig-riemann}.
+\begin{figure}[!htbp]
+    \centering \includegraphics[width=\textwidth]{Riemann_test.pdf}
+    \caption{Analytical-numerical results comparison for the relativistic Sod's shock-tube problem in the ideal fluid with conformal EoS.}
+    \label{fig-riemann}
+\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Bjorken flow}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+To set up the code and run the Bjorken test done in Ref. [2], under \code{rhic-conf/},  please modify \code{lattice.properties}, \code{ic.properties} and \code{hydro.properties} in the following way:
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    numLatticePointsX=2
+    numLatticePointsY=2
+    numLatticePointsRapidity=1
+    numProperTimePoints=2000
+    latticeSpacingX=0.05
+    latticeSpacingY=0.05
+    latticeSpacingRapidity=0.05
+    latticeSpacingProperTime=0.005
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    initialConditionType=15
+    initialBaryonDensity=500.0
+    initialEnergyDensity=5391.17
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    initialProperTimePoint=0.25
+    shearViscosityToEntropyDensity=0.2
+    initializePimunuNavierStokes=1
+    initializePiNavierStokes=0
+\end{minted}
+
+Under \code{rhic/src/} please modify the following \code{.cpp} files: 
+for \code{InitialConditions.cpp}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    void setNbmuInitialCondition(void * latticeParams ...
+    ...
+    
+#ifdef VMU
+    printf("Initialize \\nb^\\mu to be zero.\n");
+    for(int i = 2; i < nx+2; ++i) {
+        for(int j = 2; j < ny+2; ++j) {
+            for(int k = 2; k < nz+2; ++k) {
+                int s = columnMajorLinearIndex(i, j, k, nx+4, ny+4);
+                q->nbt[s] = 0.0;
+                q->nbx[s] = 0.0;
+                q->nby[s] = 0.0;
+                q->nbn[s] = 10.0;
+            }
+        }
+    }
+#endif
+}
+\end{minted}
+for \code{SourceTerms.cpp}, use
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    //#define USE_CARTESIAN_COORDINATES
+\end{minted}
+for \code{HydroPlugin.cpp},
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    #define FREQ 2
+    output(e, t, outputDir, "e", latticeParams);
+    output(q->pinn, t, outputDir, "pinn", latticeParams);
+    output(q->Pi, t, outputDir, "Pi", latticeParams);
+    output(rhob, t, outputDir, "rhob", latticeParams);
+    output(q->nbn, t, outputDir, "nbn", latticeParams);
+\end{minted}
+for \code{FullyDiscreteKurganovTadmorScheme.cpp}, turn off the regulation
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    //#ifndef IDEAL
+    //	regulateDissipativeCurrents(t, Q, e, p, rhob, u, ncx,
+    //  ncy, ncz);
+    //#endif
+\end{minted}
+
+Under \code{rhic/include/} modify the following \code{.h} files:
+for \code{EquationOfState.h}, use EOS2
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    //#define CONFORMAL_EOS
+\end{minted}
+for \code{FluxLimiter.h}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    #define THETA 1.0
+\end{minted}
+for \code{DynamicalVariables.h}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    #define PIMUNU
+    #define PI
+    #define NBMU
+    #define VMU
+    #define RootSolver_with_Baryon
+\end{minted}
+for \code{TransportCoefficients.h}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    //shear transport coefficients
+    const PRECISION delta_pipi = 1.33333;
+    const PRECISION tau_pipi = 1.42857;
+    const PRECISION delta_PiPi = 0.666667;
+    const PRECISION lambda_piPi = 1.2;
+    const PRECISION tau_piw = 1.0;
+
+    // baryon transport coefficients
+    const PRECISION Cb = 4.0;
+    const PRECISION delta_nn = 1.0;
+    const PRECISION lambda_nn = 0.6;
+    const PRECISION tau_nw = 1.0;
+\end{minted}
+for \code{SourceTerms.cpp}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    PRECISION kappaB = 0.0;
+\end{minted}
+
+Compile the code and run the notebook \code{tests/Plotting/Test\_Bjorken.nb}, one can get plots comparing the numerical results with sem-analytical solutions.
+
+%should get Fig. \ref{fig-bjorken}.
+%\begin{figure}[!htbp]
+%\centering
+%    \includegraphics[width= 0.8\textwidth]{Bjorken_test.pdf}
+%
+%    \caption{Semi-analytical-numerical results comparison for the fluid under Bjorken expansion with Wuppertal-Budapest EoS.}
+%    \label{fig-bjorken}
+%\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Gubser flow}\label{sec:gubser}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+To do the Gubser flow test, we will describe what setting should be changed based on the Bjorken flow test above. If not specified, the setting can be left unchanged.
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    numLatticePointsX=201
+    numLatticePointsY=201
+    numLatticePointsRapidity=1
+    numProperTimePoints=500
+    latticeSpacingX=0.05
+    latticeSpacingY=0.05
+    latticeSpacingRapidity=0.025
+    latticeSpacingProperTime=0.005
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    initialConditionType=1
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    initialProperTimePoint=1.0
+\end{minted}
+The initial profile will be read in from the file \code{tests/Guber-test/}\\\code{Gubser\_InitialProfile\_IS\_Baryon.dat}.
+
+
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    #define THETA 1.8
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    const PRECISION tau_pipi = 0;
+\end{minted}
+
+Under \code{rhic/src/}, for \code{HydroPlugin.cpp},
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    #define FREQ 100
+    void outputDynamicalQuantities(double t, const char *outputDir,
+    void * latticeParams)
+{
+    output(e, t, outputDir, "e", latticeParams);
+    output(u->ux, t, outputDir, "ux", latticeParams);
+    output(u->ut, t, outputDir, "ut", latticeParams);
+    output(q->pixx, t, outputDir, "pixx", latticeParams);
+    output(q->pixy, t, outputDir, "pixy", latticeParams);
+    output(q->piyy, t, outputDir, "piyy", latticeParams);
+    output(q->pinn, t, outputDir, "pinn", latticeParams);
+    output(rhob, t, outputDir, "rhob", latticeParams);
+    output(q->nbn, t, outputDir, "nbn", latticeParams);
+}
+\end{minted}
+for \code{FullyDiscreteKurganovTadmorScheme.cpp}, turn off the regulation
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    //#ifndef IDEAL
+    //	regulateDissipativeCurrents(t, Q, e, p, rhob, u, ncx,
+    //  ncy, ncz);
+    //#endif
+\end{minted}
+
+Under \code{rhic/include/} please modify the following \code{.h} files:
+for \code{EquationOfState.h}, use conformal EoS
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    #define CONFORMAL_EOS
+\end{minted}
+for \code{FluxLimiter.h}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    #define THETA 1.8
+\end{minted}
+for \code{SourceTerms.cpp}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    PRECISION kappaB = 0.0;
+\end{minted}
+for \code{DynamicalVariables.h}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    #define PIMUNU
+    //#define PI
+    #define NBMU
+    #define VMU
+    #define RootSolver_with_Baryon
+\end{minted}
+
+Compile the code and run the notebook \code{tests/Plotting/Test\_Gubser.nb}, one can get plots comparing the numerical results with sem-analytical solutions.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Longitudinal expansion}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+To set up the test
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    numLatticePointsX=1
+    numLatticePointsY=1
+    numLatticePointsRapidity=401
+    numProperTimePoints=1500
+    latticeSpacingX=0.05
+    latticeSpacingY=0.05
+    latticeSpacingRapidity=0.02
+    latticeSpacingProperTime=0.005
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    initialConditionType=16
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    initialProperTimePoint=1.0
+\end{minted}
+
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    #define CONFORMAL_EOS
+    #define EOS_TEST
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    //#define PIMUNU
+    //#define PI
+    #define NBMU
+    #define VMU
+    #define RootSolver_with_Baryon
+    #define EOS_with_baryon
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    // baryon transport coefficients
+    const PRECISION delta_nn = 0;
+    const PRECISION lambda_nn = 0;
+    const PRECISION tau_nw = 0;
+\end{minted}
+In \code{SourceTerm.cpp}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    // baryon diffusion
+    PRECISION tau_n = 9.0/4.0/rhob;
+    PRECISION taunInv = 1/tau_n;
+    PRECISION kappaB = baryonDiffusionCoefficientTest(T, rhob, alphaB);
+\end{minted}
+In \code{HydroPlugin.cpp}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    #define FREQ 200
+    
+void outputDynamicalQuantities( )
+{
+  output(e, t, outputDir, "e", latticeParams);
+  output(u->un, t, outputDir, "un", latticeParams);
+  output(u->ut, t, outputDir, "ut", latticeParams);
+  output(T, t, outputDir, "T", latticeParams);
+  output(rhob, t, outputDir, "rhob", latticeParams);
+  output(alphaB, t, outputDir, "alphaB", latticeParams);
+  output(q->Nbt, t, outputDir, "Nbt", latticeParams);
+  output(q->nbt, t, outputDir, "nbtau", latticeParams);
+  output(q->nbn, t, outputDir, "nbn", latticeParams);
+}
+\end{minted}
+Compile the code and run the notebook \code{tests/Plotting/Test\_LongitudinalExpansion.nb}, one can get plots comparing these two codes.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Compare to MUSIC}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+For this test, the initial profile is read in from \code{tests/MUSIC-test/musictest.dat}. To set up the test
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    numLatticePointsX=1
+    numLatticePointsY=1
+    numLatticePointsRapidity=695
+    numProperTimePoints=4000
+    latticeSpacingX=0.05
+    latticeSpacingY=0.05
+    latticeSpacingRapidity=0.02
+    latticeSpacingProperTime=0.005
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    initialConditionType=14
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    initialProperTimePoint=1.0
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    kappaType=4
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    //#define CONFORMAL_EOS
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    //#define PIMUNU
+    //#define PI
+    #define NBMU
+    #define VMU
+    #define RootSolver_with_Baryon
+    #define EOS_with_baryon
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    // baryon transport coefficients
+    const PRECISION Cb = 0.2;
+    const PRECISION delta_nn = 0;
+    const PRECISION lambda_nn = 0;
+    const PRECISION tau_nw = 0;
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    #define FREQ 200
+    void outputDynamicalQuantities(double t, const char *outputDir,
+    void * latticeParams)
+{
+    output(e, t, outputDir, "e", latticeParams);
+    output(rhob, t, outputDir, "rhob", latticeParams);
+    output(q->nbn, t, outputDir, "nbn", latticeParams);
+}
+\end{minted}
+Compile the code and run the notebook \code{tests/Plotting/Test\_MUSIC.nb}, one can get plots comparing these two codes.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Dynamical initialization}\label{sec-dynamical}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+In \code{DynamicalVariables.h} turn on
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    #define DYNAMICAL_SOURCE
+\end{minted}
+then in \code{DynamicalVariables.cpp} the code allocates memory for arrays storing the dynamical sources in 
+\code{allocateHostMemory()}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    // dynamical source terms
+#ifdef DYNAMICAL_SOURCE
+    Source = (DYNAMICAL_SOURCES *)calloc(1, sizeof(DYNAMICAL_SOURCES));
+    Source->sourcet = (PRECISION *)calloc(len, bytes);
+    Source->sourcex = (PRECISION *)calloc(len, bytes);
+    Source->sourcey = (PRECISION *)calloc(len, bytes);
+    Source->sourcen = (PRECISION *)calloc(len, bytes);
+    Source->sourceb = (PRECISION *)calloc(len, bytes);
+#endif
+\end{minted}
+Under \code{rhic-conf/ic.properties},  modify the parameter shown below
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    initialConditionType = 13
+    sourceType=1
+    numberOfSourceFiles=0
+\end{minted}
+and then in \code{InitialConditions.cpp}, the code calls the function\\ \code{setDynamicalSourceInitialCondition()} as initial condition.
+
+In \code{HydroPlugin.cpp}, call functions in \code{DynamicalSources.cpp} to read in dynamical sources for each time step under 
+\code{input/dynamical-source/SourceX.dat}, in which we have $(x, y, \eta_s, S_\tau, S_x, S_y, S_\eta, S_b)$.
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    if(initialConditionType==13){
+          if(n <= numberOfSourceFiles) 
+                readInSource(n, latticeParams, initCondParams, 
+                             hydroParams, rootDirectory);
+          else if(n == numberOfSourceFiles + 1) 
+                zeroSource(latticeParams, initCondParams);
+    }
+\end{minted}
+Here after all dynamical source files for $n$ time steps are read in, \code{zeroSource()} will set arrays of sources as 0 at $n+1$ step. 
+
+The dynamical sources are loaded in \code{SourceTerms.cpp} by \code{loadSourceTerms2()} in the following way
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    // added dynamical source terms
+#ifdef DYNAMICAL_SOURCE
+    S[0] = Source->sourcet[s] - (ttt / t + t * tnn) 
+         + dkvk*(pitt-p-Pi) - vx*dxp - vy*dyp - vn*dnp;
+    S[1] = Source->sourcex[s] - ttx/t -dxp + dkvk*pitx;
+    S[2] = Source->sourcey[s] - tty/t -dyp + dkvk*pity;
+    S[3] = Source->sourcen[s] - 3*ttn/t -dnp/pow(t,2) 
+         + dkvk*pitn;
+#else
+    S[0] = - (ttt / t + t * tnn) + dkvk*(pitt-p-Pi) 
+         - vx*dxp - vy*dyp - vn*dnp;
+    S[1] = - ttx/t -dxp + dkvk*pitx;
+    S[2] = - tty/t -dyp + dkvk*pity;
+    S[3] = - 3*ttn/t -dnp/pow(t,2) + dkvk*pitn;
+#endif
+#ifdef DYNAMICAL_SOURCE
+    S[NUMBER_CONSERVED_VARIABLES] = Source->sourceb[s] - Nbt/t 
+         + dkvk*nbt;
+#else
+    S[NUMBER_CONSERVED_VARIABLES] = - Nbt/t + dkvk*nbt;
+#endif
+\end{minted}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Hydro+}\label{sec:hydroplus}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+The Hydro+ framework [\hyperlink{http://inspirehep.net/record/1482957}{\texttt{arXiv:1712.10305}}] is embedded in \bes: by extending the $q$ vector to include a set of slow modes $\phi_Q$, their equations of motion can be solved along with the other conserved quantities using the same RK-KT algorithm; by extending the root finder to include corrections from the slow modes to pressure $\Delta p$, the back-reaction can be taken into account. In this section, we discuss about relevant files that involve Hydro+ framework, and then show how to do a test of the code within ideal Gubser flow.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Code structure}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+The extra files designed for Hydro+ include: \code{input/profiles/xivsmuT.dat} (providing a parametrization of the correlation length $\xi(T, \mu)$), \code{rhic/include/HydroPlus.h} and \code{rhic/src/HydroPlus.cpp}, and \code{tests/HydroPlus-test} (providing a test of the code for Hydro+).
+
+The simulation of equations of motion for the slow modes shares a lot of information from Sec. \ref{sec-code}. For example, $\phi_Q$ and $\bar\phi_Q$ can be printed out by \code{outputDynamicalQuantities()} defined in \code{rhic/src/HydroPlugin.cpp}, where one can choose which mode to print out. Also, \code{outputHydroPlus()} defined in \code{rhic/src/HydroAnalysis.cpp} is to print out quantites, e.g. $\Gamma_Q$ and $\Delta p$, for testing purpose at this point.
+
+The code structure is also very similar. In \code{HydroPlugin.cpp}, function \code{run()} sets up the simulation for the slow modes:
+\begin{itemize}
+    \item[-] \code{allocateHostMemory()} (in \code{DynamicalVariables.cpp}): allocate memory for the evolving slow modes; also provide allocation for the correlation length if a parametrization needs to be read in;
+    \item[-] \code{getCorrelationLengthTable()} (in \code{HydroPlus.cpp}): read in a table of $(T, \mu, \xi)$ when needed;
+    \item[-] \code{setInitialConditionSlowModes()} (in \code{HydroPlus.cpp}): initialize the $Q$ vector, $\phi_Q$ and $\bar\phi_Q$; it also calls \code{equilibriumPhiQ()} for caculating $\bar\phi_Q$;
+    \item[-] \code{rungeKutta2()} is called to evolve the slow modes, in the same way as dissipative quantities;
+\end{itemize}
+Here \code{rungeKutta2()} calls two important functions for the slow modes
+\begin{itemize}
+    \item[-] \code{eulerStepKernelSource()}, \code{eulerStepKernelX()} etc.;
+    \item[-] \code{setInferredVariablesKernel()} (in \code{PrimaryVariables.cpp}): includes the extended root finder with corrections $\Delta p$ etc. from the slow mdoes;
+\end{itemize}
+
+The function \code{eulerStepKernelSource()} includes the source terms from the relaxation equations for $\phi_Q$, where \code{loadSourceTerms2()} calls \code{setDissipativeSourceTerms()}, which contains
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+#ifdef HydroPlus
+    PRECISION corrL2 = corrL * corrL;
+    PRECISION gammaPhi = relaxationCoefficientPhi(rhob, seq, T, corrL2);
+#endif
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+#ifdef HydroPlus
+    for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n)
+    {
+        PRECISION gammaQ = relaxationCoefficientPhiQ(gammaPhi,
+                           corrL2, Qvec[n]);
+        phiQRHS[n] = - 1/ut * gammaQ * (PhiQ[n] - equiPhiQ[n])
+                     + PhiQ[n] * dkvk;
+    }
+#endif
+\end{minted}
+where function \code{relaxationCoefficientPhiQ()} is used to calculate $\Gamma_Q$.
+
+The function \code{setInferredVariablesKernel()} in \code{PrimaryVariables.cpp} calls \code{InferredVariablesVelocityIterationHydroPlus()} or \code{InferredVariables UtauIteration HydroPlus()} as the root finder. Here \code{getPressurePlusFromSlowModes()} in \code{HydroPlus.cpp} is used to calculate $\Delta p$, $\Delta \alpha$ and $\Delta \beta$ with $(e, n)$ as input.
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Code validation}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+In this section, we show how to do a test for the numerical methods involving Hydro+. The setup will be kept in the \texttt{HydroPlus} branch so that the test can be repeated easily. First we set
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    initialConditionType=3
+\end{minted}
+to run the hydro background with ideal Gubser initial condition, which is read in from \code{tests/Guber-test/}\code{Gubser\_InitialProfile\_ideal.dat}. The lattice spacings and numbers should be the same as in Sec. \ref{sec:gubser}. Then we can output two slow modes for testing, and also energy and baryon density and flow profile can also be printed out for testing.
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+#ifdef HydroPlus
+  output(q->phiQ[0], t, outputDir, "phiQ0", latticeParams);
+  output(q->phiQ[1], t, outputDir, "phiQ1", latticeParams);
+  //output(q->phiQ[2], t, outputDir, "phiQ2", latticeParams);
+  output(eqPhiQ->phiQ[0], t, outputDir, "eqPhiQ0", latticeParams);
+  output(eqPhiQ->phiQ[1], t, outputDir, "eqPhiQ1", latticeParams);
+  //output(eqPhiQ->phiQ[2], t, outputDir, "eqPhiQ2", latticeParams);
+#endif
+\end{minted}
+Here $\phi_Q$ with the first two elements of the $Q$ vector would be printed out. The conformal Equation of State should be turned on. Most importantly, we should turn on Hydro+ and allocate memory for it. In \code{DynamicalVariables.h}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+/*********************************************************/
+//Main switch//
+
+//#define PIMUNU
+//#define PI
+
+#define NBMU
+//#define VMU
+
+#define RootSolver_with_Baryon
+#define EOS_with_baryon
+
+//#define DYNAMICAL_SOURCE
+
+#define HydroPlus
+#define CRITICAL
+\end{minted}
+Here we can see the ideal fluid dynamics at non-zero baryon density is used as the background, and we use conformal EoS at non-zero baryon density, i.e., EOS3 in Ref. [2]. To do the test, $\alpha = \mu/T = 0.145$ should be used. Also in the same header file
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+/*********************************************************/
+//HydroPlus extra modes//
+
+#ifndef HydroPlus
+#define NUMBER_SLOW_MODES 0
+#else
+#define NUMBER_SLOW_MODES 2
+#endif
+\end{minted}
+where \code{NUMBER\_SLOW\_MODES} is used to set the number of slow modes we evolve in the code (Here \code{Q} vector has two elements: \code{Q[0]} and \code{Q[1]}). This vector is initialized when \code{setInitialConditionSlowModes()} is called, which is defined in \code{HydroPlus.cpp}. In that file, one can find
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+#define dQvec 0.7
+#define Q0 0.5
+\end{minted}
+which gives the first element \code{Q[0]} (\code{Q0}) and the spacing between \code{Q[i]} and \code{Q[i+1]} (\code{dQvec}). The \code{Q} vector is initialized in \code{setInitialConditionSlowModes()} by
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+// initialization of the Q vector
+    for(unsigned int n = 0; n < NUMBER_SLOW_MODES; ++n){
+        Qvec[n] = Q0 + n * dQvec;
+    }
+\end{minted}
+where one can edit it to have more flexible elements for \code{Q} vector.
+
+\begin{figure}[!htbp]
+\centering
+    \includegraphics[width= 0.8\textwidth]{Gubser_HydroPlus_validation.pdf}
+
+    \caption{Test for Hydro+ framework.}
+    \label{fig-hydroplus}
+\end{figure}
+
+Compile the code and run the notebook \code{tests/Plotting/HydroPlus\_Gubser\_test.nb}, one can get plots comparing the numerical results with sem-analytical solutions, which are provided under \code{tests/HydroPlus-test}. In the folder, the two files, \code{Gubser\_PhiQ\_0.5.dat} and \code{\code{Gubser\_PhiQ\_1.2.dat}}, give the profiles of $\phi_Q(\tau, r)$ for $Q=0.5/$fm and $1.2/$fm, respectively, where the four columns correspond to $r$ and $\phi_Q$ at four times, $\tau=1.0, 1.5, 2.0, 2.5$~fm (see Fig. \ref{fig-hydroplus}).
+
+Note \code{CRITICAL} is defined for 
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+#ifdef CRITICAL
+    xieq = (PRECISION *)calloc(9396, bytes);
+#endif
+\end{minted}
+and in \code{getCorrelationLengthTable()} and \code{correlationLength()} for reading in table and doing interpolation for the correlation length. Parameter \code{CriticalSlowingDown} is used in calculating initial profiles of $\kappa_n$ and in source terms of baryon diffusion.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Jet-medium interaction}\label{sec:jet}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+This part of the code was originally put in by Derek Everett. To turn on jet-medium interaction module, one sets in \code{HydroPlugin.cpp}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+#define JET 1
+\end{minted}
+First a single jet is initialized before we initialize the hydrodynamic background
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+  jetParton parton;
+
+  if (JET)
+  {
+    //declare a jet parton instance
+    printf("initializing jet parton at center of grid with momentum"
+    "in y direction \n");
+    //initialize four momenta and position to zero
+    for (int ip = 0; ip < 4; ip++)
+    {
+      parton.momentum[ip] = 0.0;
+      parton.position[ip] = 0.0;
+    }
+    //initialize jet at center of coordinate grid with momenta along
+    //y direction
+    parton.mass = 1;
+    parton.position[0] = t0; //same as hydro start time
+    parton.momentum[0] = 12.0; //nonzero p^tau
+    parton.momentum[2] = 10.0; //nonzero p^y
+  }
+\end{minted}
+
+Second, before each RK-KT step, we use the local properties of the background fluid to calculate the source terms from the jet
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    if (JET)
+    {
+      //get the local fluid velocity and energy density/temperature
+      //and evolve jet momentum
+      parton.energyLoss(nx, ny, nz, dt, dx, dy, dz, u->ut,
+      u->ux, u->uy, u->un, e, rhob);
+      //evolve the jet parton position
+      parton.updatePosition(dt);
+      //set hydro source terms
+      setDynamicalSources(latticeParams, initCondParams,
+      parton.dp_dtau, parton.position);
+    }
+\end{minted}
+
+Third, through \code{setDynamicalSources()} defined in \code{DynamicalSources.cpp}, the source terms from the jet is coupled to hydrodynamic evolution using the RK-KT step. For the two steps in RK-KT algorithm, the source terms are not updated. 
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+void setDynamicalSources(void * latticeParams, void * initCondParams,
+double *dp_dtau, double *pos) 
+//dp_dtau is the jet energy loss, pos is the jet position
+{
+	...
+
+    double xmin = (-1.0) * ((double)(nx - 1) / 2.0) * dx;
+	...
+
+	//construct an array of the gaussian smeared jet position
+	double smearedPosition[ncx * ncy * ncz];
+	double width = 0.1; //width of gaussian smearing
+
+	for(int i = 2; i < nx+2; ++i){
+        for(int j = 2; j < ny+2; ++j){
+            for(int k = 2; k < nz+2; ++k){
+                int s = columnMajorLinearIndex(i, j, k, nx+4, ny+4);
+                double x = (double)i * dx + xmin;
+                ...
+                smearedPosition[s] = ...
+                // Gaussian smearing as an example
+            }//k
+        }//j
+    }//i
+
+    //now multiply the smeared position by energy loss
+    //corresponding to vector components
+	for(int i = 2; i < nx+2; ++i){
+        for(int j = 2; j < ny+2; ++j){
+            for(int k = 2; k < nz+2; ++k){
+                int s = columnMajorLinearIndex(i, j, k, nx+4, ny+4);
+                Source->sourcet[s] = -dp_dtau[0] * smearedPosition[s];
+                ...
+            }//k
+        }//j
+    }//i
+}
+\end{minted}
+Note the source terms from a jet is different from the dynamical initialization described Sec. \ref{sec-dynamical}, but the way they are coupled to hydrodynamic evolution is the same (and through the same code). Here we see to make the code run, we should in \code{DynamicalVariables.h} turn on
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+    #define DYNAMICAL_SOURCE
+\end{minted}
+and as long as \code{initialConditionType} is not 13, we are fine to not read in any files for doing dynamical initialization.
+
+As facilities, a public \code{jetParton} class is defined in \code{ToyJetClass.h} and \code{ToyJetClass.cpp}, where \code{updatePosition()}, \code{updateMomentum()} and \code{energyLoss()} are defined. For example,
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+//update the four momentum of parton; just an euler step
+void jetParton::updateMomentum(double dtau)
+{
+  for (int i = 0; i < 4; i++)
+  {
+    momentum[i] = momentum[i] + (dtau * dp_dtau[i]);
+  }
+}
+\end{minted}
+\begin{minted}[frame=single,framesep=10pt]{cpp}
+//update the four position of the parton - NOT CORRECT FIX IT
+void jetParton::updatePosition(double dtau)
+{
+  position[0] = position[0] + dtau;
+  for (int i = 1; i < 4; i++)
+  {
+    position[i] = position[i] + (dtau * momentum[i] / mass);
+  }
+}
+\end{minted}
+
+\end{document}
+
+%Additional functions
+%\begin{itemize}
+%    \item vorticity
+%    \item Baryon diffusion near CP
+%\end{itemize}

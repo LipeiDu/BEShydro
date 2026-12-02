@@ -6,12 +6,14 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include <ctime>
 #include <iostream>
 #include <vector>
 
 //for cornelius and writing freezeout file
 #include <fstream>
+#include "../include/Physics.h"
 #include "FreezeOut.cpp"
 #include "Memory.cpp"
 
@@ -29,52 +31,41 @@
 
 #include "../include/DynamicalSources.h"
 
-#define FREQ 100 //write output to file every FREQ timesteps
-#define FOFREQ 10 //call freezeout surface finder every FOFREQ timesteps
-#define FOTEST 0 //if true, freezeout surface file is written with proper times rounded (down) to step size
 
 /**************************************************************************************************************************************************/
-/* choose dynamical quantities to output
+/* write the quantities listed in physics.outputVariables
 /**************************************************************************************************************************************************/
+static const PRECISION * outputArray(const char *name)
+{
+  struct { const char *name; const PRECISION *data; } table[] = {
+    {"e", e}, {"p", p}, {"seq", seq}, {"T", T}, {"rhob", rhob}, {"alphaB", alphaB},
+    {"ut", u->ut}, {"ux", u->ux}, {"uy", u->uy}, {"un", u->un},
+    {"ttt", q->ttt}, {"ttx", q->ttx}, {"tty", q->tty}, {"ttn", q->ttn},
+    {"pitt", q->pitt}, {"pitx", q->pitx}, {"pity", q->pity}, {"pitn", q->pitn}, {"pixx", q->pixx},
+    {"pixy", q->pixy}, {"pixn", q->pixn}, {"piyy", q->piyy}, {"piyn", q->piyn}, {"pinn", q->pinn},
+    {"Pi", q->Pi}, {"Nbt", q->Nbt},
+    {"nbtau", q->nbt}, {"nbx", q->nbx}, {"nby", q->nby}, {"nbn", q->nbn},
+  };
+  for (unsigned int i = 0; i < sizeof(table)/sizeof(table[0]); ++i)
+    if (strcmp(name, table[i].name) == 0) return table[i].data;
+  return NULL;
+}
+
 void outputDynamicalQuantities(double t, const char *outputDir, void * latticeParams)
 {
-  output(e, t, outputDir, "e", latticeParams);
-  output(p, t, outputDir, "p", latticeParams);
-  output(seq, t, outputDir, "seq", latticeParams);
-  //output(u->ux, t, outputDir, "ux", latticeParams);
-  //output(u->uy, t, outputDir, "uy", latticeParams);
-  output(u->un, t, outputDir, "un", latticeParams);
-  output(u->ut, t, outputDir, "ut", latticeParams);
-  //output(q->ttt, t, outputDir, "ttt", latticeParams);
-  //output(q->ttx, t, outputDir, "ttx", latticeParams);
-  //output(q->tty, t, outputDir, "tty", latticeParams);
-  //output(q->ttn, t, outputDir, "ttn", latticeParams);
-  #ifdef PIMUNU
-  output(q->pitn, t, outputDir, "pitn", latticeParams);
-  //output(q->pitx, t, outputDir, "pitx", latticeParams);
-  //output(q->pixx, t, outputDir, "pixx", latticeParams);
-  //output(q->pixy, t, outputDir, "pixy", latticeParams);
-  //output(q->pixn, t, outputDir, "pixn", latticeParams);
-  //output(q->piyy, t, outputDir, "piyy", latticeParams);
-  //output(q->piyn, t, outputDir, "piyn", latticeParams);
-  output(q->pinn, t, outputDir, "pinn", latticeParams);
-  #endif
-  #ifdef PI
-  output(q->Pi, t, outputDir, "Pi", latticeParams);
-  #endif
-  output(T, t, outputDir, "T", latticeParams);
-  #ifdef NBMU
-  output(rhob, t, outputDir, "rhob", latticeParams);
-  output(alphaB, t, outputDir, "alphaB", latticeParams);
-  output(q->Nbt, t, outputDir, "Nbt", latticeParams);
-  #endif
-  #ifdef VMU
-  output(q->nbt, t, outputDir, "nbtau", latticeParams);
-  //output(q->nbx, t, outputDir, "nbx", latticeParams);
-  //output(q->nby, t, outputDir, "nby", latticeParams);
-  output(q->nbn, t, outputDir, "nbn", latticeParams);
-  outputPhaseDiagram(alphaB, T, t, outputDir, "muBT", latticeParams);
-  #endif
+  for (int i = 0; i < physics.numOutputVariables; ++i) {
+    const char *name = physics.outputVariables[i];
+    if (strcmp(name, "muBT") == 0) {
+      outputPhaseDiagram(alphaB, T, t, outputDir, "muBT", latticeParams);
+      continue;
+    }
+    const PRECISION *data = outputArray(name);
+    if (data == NULL) {
+      fprintf(stderr, "Unknown output variable \"%s\"; skipping.\n", name);
+      continue;
+    }
+    output(data, t, outputDir, name, latticeParams);
+  }
 }
 
 /**************************************************************************************************************************************************/
@@ -127,8 +118,7 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   // allocate memory
   allocateHostMemory(nElements);
   // Read in the table of Equation of State with baryon
-  //getEquationOfStateTable();
-  getEquationOfStateTableNEOS();
+  loadEquationOfState();
   // baryon diffusion coefficients table
   getBaryonDiffusionCoefficientTable();
 
@@ -165,13 +155,13 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   std::vector<FO_Element> fo_surf;
 
   double ****energy_density_evoution;
-  energy_density_evoution = calloc4dArray(energy_density_evoution, FOFREQ+1, nx, ny, nz);
+  energy_density_evoution = calloc4dArray(energy_density_evoution, physics.freezeoutEveryNSteps+1, nx, ny, nz);
 
-  //make an array to store all the hydrodynamic variables for FOFREQ time steps
+  //make an array to store all the hydrodynamic variables for physics.freezeoutEveryNSteps time steps
   //to be written to file once the freezeout surface is determined by the critical energy density
   int n_hydro_vars = 21; //u0, u1, u2, u3, e, pi00, pi01, pi02, pi03, pi11, pi12, pi13, pi22, pi23, pi33, Pi, rhob, nb0, nb1, nb2, nb3; T, P and muB are calclated with EoS
   double *****hydrodynamic_evoution;
-  hydrodynamic_evoution = calloc5dArray(hydrodynamic_evoution, n_hydro_vars, FOFREQ+1, nx, ny, nz);
+  hydrodynamic_evoution = calloc5dArray(hydrodynamic_evoution, n_hydro_vars, physics.freezeoutEveryNSteps+1, nx, ny, nz);
 
   //for 3+1D simulations
   double ****hyperCube4D;
@@ -194,6 +184,8 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   double t = t0;
   // Generate initial conditions
   setInitialConditions(latticeParams, initCondParams, hydroParams, rootDirectory);
+  // currents that are not evolved start (and stay) at zero
+  zeroDisabledCurrents(nElements);
   // Calculate conserved quantities
   setConservedVariables(t, latticeParams);
   // Impose boundary conditions with ghost cells
@@ -228,7 +220,7 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
     
       
     // copy variables back to host and write to disk
-    if ((n-1) % FREQ == 0)
+    if ((n-1) % physics.outputEveryNSteps == 0)
     {
       printf("n = %d:%d (t = %.3f),\t (e, p) = (%.3f, %.3f) [fm^-4],\t (rhob = %.3f ),\t (T = %.3f [GeV]),\n",
       n - 1, nt, t, e[sctr], p[sctr], rhob[sctr], effectiveTemperature(e[sctr], rhob[sctr]) * hbarc);
@@ -241,31 +233,31 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
     // be read by iS3D : https://github.com/derekeverett/iS3D
     //************************************************************************************/
     //append the energy density and all hydro variables to storage arrays
-    int nFO = n % FOFREQ;
+    int nFO = n % physics.freezeoutEveryNSteps;
 
     if(nFO == 0) //swap in the old values so that freezeout volume elements have overlap between calls to finder
     {
-      swapAndSetHydroVariables(energy_density_evoution, hydrodynamic_evoution, q, e, u, nx, ny, nz, FOFREQ);
+      swapAndSetHydroVariables(energy_density_evoution, hydrodynamic_evoution, q, e, u, nx, ny, nz, physics.freezeoutEveryNSteps);
     }
     else //update the values of the rest of the array with current time step
     {
-      setHydroVariables(energy_density_evoution, hydrodynamic_evoution, q, e, u, nx, ny, nz, FOFREQ, n);
+      setHydroVariables(energy_density_evoution, hydrodynamic_evoution, q, e, u, nx, ny, nz, physics.freezeoutEveryNSteps, n);
     }
 
     //the n=1 values are written to the it = 2 index of array, so don't start until here
     int start;
-    if (n <= FOFREQ) start = 2;
+    if (n <= physics.freezeoutEveryNSteps) start = 2;
     else start = 0;
 
-    if (dim > 0 && nFO == FOFREQ - 1) // freeze-out finder only works in 2+1D and 3+1D
-        callFOFinder(dim, start, nx, ny, nz, n, t0, dt, t, dx, dy, dz, lattice_spacing, freezeoutEnergyDensity, hyperCube4D, hyperCube3D, energy_density_evoution, hydrodynamic_evoution, freezeoutSurfaceFile, fo_surf, FOFREQ);
+    if (dim > 0 && nFO == physics.freezeoutEveryNSteps - 1) // freeze-out finder only works in 2+1D and 3+1D
+        callFOFinder(dim, start, nx, ny, nz, n, t0, dt, t, dx, dy, dz, lattice_spacing, freezeoutEnergyDensity, hyperCube4D, hyperCube3D, energy_density_evoution, hydrodynamic_evoution, freezeoutSurfaceFile, fo_surf, physics.freezeoutEveryNSteps);
     
     //if all cells are below freezeout temperature end hydro
     accumulator1 = 0;
     accumulator1 = checkForCellsAboveTc(nx, ny, nz, freezeoutEnergyDensity, e);
       
     if (accumulator1 == 0) accumulator2 += 1;
-    if (accumulator2 >= FOFREQ+1 && (n > numberOfSourceFiles)) //only break once freezeout finder has had a chance to search/write to file
+    if (accumulator2 >= physics.freezeoutEveryNSteps+1 && (n > numberOfSourceFiles)) //only break once freezeout finder has had a chance to search/write to file
     {
       printf("\nAll cells have dropped below freezeout energy density\n");
       break;
@@ -282,12 +274,10 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
     //=======================================================
       
     // Read in source terms from particles
-#ifdef DYNAMICAL_SOURCE
-    if(initialConditionType==13){
+    if(physics.dynamicalSources){
           if(n <= numberOfSourceFiles) readInSource(n, latticeParams, initCondParams, hydroParams, rootDirectory);
           else if(n == numberOfSourceFiles + 1) zeroSource(latticeParams, initCondParams);
     }
-#endif
       
     //=======================================================
     //*  RK-KT algorithm
@@ -302,7 +292,7 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
       
     t2 = std::clock();
     double delta_time = (t2 - t1) / (double)(CLOCKS_PER_SEC / 1000);
-    if ((n-1) % FREQ == 0) printf("(Elapsed time: %.3f ms)\n",delta_time);
+    if ((n-1) % physics.outputEveryNSteps == 0) printf("(Elapsed time: %.3f ms)\n",delta_time);
     totalTime+=delta_time;
     ++nsteps;
 
@@ -322,8 +312,8 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   printf("freeHostMemory!\n");
     
   //Deallocate memory used for freezeout finding
-  free4dArray(energy_density_evoution, FOFREQ+1, nx, ny);
-  free5dArray(hydrodynamic_evoution, n_hydro_vars, FOFREQ+1, nx, ny);
+  free4dArray(energy_density_evoution, physics.freezeoutEveryNSteps+1, nx, ny);
+  free5dArray(hydrodynamic_evoution, n_hydro_vars, physics.freezeoutEveryNSteps+1, nx, ny);
   delete [] lattice_spacing;
     
   free4dArray(hyperCube4D, 2, 2, 2);

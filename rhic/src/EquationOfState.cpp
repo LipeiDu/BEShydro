@@ -5,128 +5,61 @@
 //**********************************************************************************//
 
 #include <math.h>
-#include <cmath>
-#include <iostream>
-#include <istream>
-#include <fstream>
 #include <stdio.h>
 #include <stdlib.h>
-#include <cassert>
-#include <string>
-#include <iomanip>
 
 #include "../include/DynamicalVariables.h"
 #include "../include/EquationOfState.h"
-
-using namespace std;
+#include "../include/Physics.h"
 
 #define HBARC 0.197326938
 
+// number of entries in the tabulated (e, rhob) equations of state
+#define EOS_TABLE_SIZE 188580
+
 /**************************************************************************************************************************************************/
 /* Equation of State tables, X(e, rhob)
-/* (1) conformal see e.g. 1204.6710
-/* (2) nonconformal PRC 98 (2018) 034916
+/* (1) conformal, see e.g. 1204.6710                  -> eos/EOS3
+/* (2) NEOS-B, PRC 98 (2018) 034916                    -> eos/neosb
 /**************************************************************************************************************************************************/
 
-// Read in the table of the Equation of State
-void getEquationOfStateTable(){
-#ifdef EOS_with_baryon
-    
-    printf("The EOS with baryon density is used...\n");
-    
-    FILE *eosfilet, *eosfilep, *eosfilembt, *eosfileprhob;
-    PRECISION energy;
-    PRECISION baryon;
-    
-    // temperature table
-#ifndef CONFORMAL_EOS
-    eosfilet = fopen ("eos/EOS4/eos_t.dat","r");
-#else
-    eosfilet = fopen ("eos/EOS3/conformal_eos_t.dat","r");
-#endif
-    if(eosfilet==NULL){
-        printf("The EOS file eos_t.dat was not opened...\n");
+// conformal EoS with baryon: three-column tables (e, rhob, value); p = e/3 needs no table
+static void readConformalTable(const char *fname, PRECISION *values)
+{
+    FILE *fp = fopen(fname, "r");
+    if (fp == NULL) {
+        printf("The EOS file %s was not opened...\n", fname);
         exit(-1);
     }
-    else
-    {
-        fseek(eosfilet,0L,SEEK_SET);
-        for(int i = 0; i < 188580; ++i){
-            fscanf(eosfilet,"%lf %lf %lf", & energy, & baryon, & EOState->Temperature[i]);
+    double energy, baryon;
+    for (int i = 0; i < EOS_TABLE_SIZE; ++i) {
+        if (fscanf(fp, "%lf %lf %lf", &energy, &baryon, &values[i]) != 3) {
+            printf("The EOS file %s is too short...\n", fname);
+            exit(-1);
         }
     }
-    fclose(eosfilet);
-    
-    // pressure table, for conformal EoS, p = e/3
-#ifndef CONFORMAL_EOS
-    eosfilep = fopen ("eos/EOS4/eos_p.dat","r");
-
-    if(eosfilep==NULL){
-        printf("The EOS file eos_p.dat was not opened...\n");
-        exit(-1);
-    }
-    else
-    {
-        fseek(eosfilep,0L,SEEK_SET);
-        for(int i = 0; i < 188580; ++i){
-            fscanf(eosfilep,"%lf %lf %lf", & energy, & baryon, & EOState->Pressure[i]);
-        }
-    }
-    fclose(eosfilep);
-#endif
-    
-    // baryon chemical potential over temperature table
-#ifndef CONFORMAL_EOS
-    eosfilembt = fopen ("eos/EOS4/eos_mbovert.dat","r");
-#else
-    eosfilembt = fopen ("eos/EOS3/conformal_eos_mbovert.dat","r");
-#endif
-    if(eosfilembt==NULL){
-        printf("The EOS file eos_mbovert.dat was not opened...\n");
-        exit(-1);
-    }
-    else
-    {
-        fseek(eosfilembt,0L,SEEK_SET);
-        for(int i = 0; i < 188580; ++i){
-            fscanf(eosfilembt,"%lf %lf %lf", & energy, & baryon, & EOState->alphab[i]);
-        }
-    }
-    fclose(eosfilembt);
- 
-    // dPdRhob table, for conformal EoS, dpdrhob = 0
-#ifndef CONFORMAL_EOS
-    eosfileprhob = fopen ("eos/EOS4/eos_dpdrhob.dat","r");
-
-    if(eosfileprhob==NULL){
-        printf("The EOS file eos_dpdrhob.dat was not opened...\n");
-        exit(-1);
-    }
-    else
-    {
-        fseek(eosfileprhob,0L,SEEK_SET);
-        for(int i = 0; i < 188580; ++i){
-            fscanf(eosfileprhob,"%lf %lf %lf", & energy, & baryon, & EOState->dpdrhob[i]);
-        }
-    }
-    fclose(eosfileprhob);
-#endif
-    
-    printf("Equation of State table is read in.\n");
-#endif
+    fclose(fp);
 }
 
-void getEquationOfStateTableNEOS(){
-#ifdef EOS_with_baryon
-    
+static void readConformalBaryonTables()
+{
+    printf("The conformal EOS with baryon density is used...\n");
+    readConformalTable("eos/EOS3/conformal_eos_t.dat", EOState->Temperature);
+    readConformalTable("eos/EOS3/conformal_eos_mbovert.dat", EOState->alphab);
+    printf("Equation of State table is read in.\n");
+}
+
+// NEOS-B: seven tables with five values per line
+static void readNEOSTables()
+{
     printf("The NEOS is used...\n");
-    
-    FILE *eosfilet, *eosfilep, *eosfilemb, *eosfilechib;
+
+    FILE *eosfilet, *eosfilep, *eosfilemb;
     char fname[255];
     int ne, nb;
     int idx = 0;
     double drhob;
-    
+
     for(int j = 0; j < 7; ++j){
         sprintf(fname, "%s%d%s.dat", "eos/neosb/neos", j+1, "_t");
         eosfilet = fopen(fname, "r");
@@ -134,78 +67,56 @@ void getEquationOfStateTableNEOS(){
         eosfilep = fopen(fname, "r");
         sprintf(fname, "%s%d%s.dat", "eos/neosb/neos", j+1, "_mub");
         eosfilemb = fopen(fname, "r");
-        sprintf(fname, "%s%d%s.dat", "eos/neosb/neos", j+1, "_chi");
-        eosfilechib = fopen(fname, "r");
-        
-        if(eosfilet==NULL||eosfilep==NULL||eosfilemb==NULL||eosfilechib==NULL)
+
+        if(eosfilet==NULL||eosfilep==NULL||eosfilemb==NULL)
         {
             printf("The NEOS file was not opened...\n");
             exit(-1);
         }
-        else
-        {
-            fseek(eosfilet,0L,SEEK_SET);
-            
-            fscanf(eosfilet,"%*[^\n]%*c");
-            fscanf(eosfilet,"%lf%*s%d%d%*c", &drhob, & nb, & ne);
-            
-            fscanf(eosfilep,"%*[^\n]%*c%*[^\n]%*c");
-            fscanf(eosfilemb,"%*[^\n]%*c%*[^\n]%*c");
-            fscanf(eosfilechib,"%*[^\n]%*c%*[^\n]%*c");
-            
-            int ngrid = (nb + 1) * (ne + 1);
-            int nline = ngrid/5; // how many lines in the table, note: 5 columns each line
-            
-            int idex = idx; // store the starting index of this table for calculating dP/dT
-            
-            for(int i = 0; i < nline; ++i)
-            {
-                
-                fscanf(eosfilet,"%le %le %le %le %le\n", & EOState->Temperature[idx], & EOState->Temperature[idx+1], & EOState->Temperature[idx+2],
-                       & EOState->Temperature[idx+3], & EOState->Temperature[idx+4]);
-                
-                fscanf(eosfilep,"%le %le %le %le %le\n", & EOState->Pressure[idx], & EOState->Pressure[idx+1], & EOState->Pressure[idx+2],
-                       & EOState->Pressure[idx+3], & EOState->Pressure[idx+4]);
-                
-                fscanf(eosfilemb,"%le %le %le %le %le\n", & EOState->alphab[idx], & EOState->alphab[idx+1], & EOState->alphab[idx+2],
-                       & EOState->alphab[idx+3], & EOState->alphab[idx+4]);
-                
-                // calculate mu/T and store in EOState->alphab
-                EOState->alphab[idx] = EOState->alphab[idx]/EOState->Temperature[idx];
-                EOState->alphab[idx+1] = EOState->alphab[idx+1]/EOState->Temperature[idx+1];
-                EOState->alphab[idx+2] = EOState->alphab[idx+2]/EOState->Temperature[idx+2];
-                EOState->alphab[idx+3] = EOState->alphab[idx+3]/EOState->Temperature[idx+3];
-                EOState->alphab[idx+4] = EOState->alphab[idx+4]/EOState->Temperature[idx+4];
-                
-                fscanf(eosfilechib,"%le %le %le %le %le\n", & EOState->Chib[idx], & EOState->Chib[idx+1], & EOState->Chib[idx+2],
-                       & EOState->Chib[idx+3], & EOState->Chib[idx+4]);
-                
-                idx = idx + 5;
-            }
-            
-            // after reading in pressure and temperature, calculating dP/dT at fixed rhob
-            for(int i = 0; i < nline; ++i)
-            {
 
-                // calculate dP/dT and store in EOState->dPdT
-                EOState->dPdT[idex]   = (EOState->Pressure[idex]   - EOState->Pressure[idex+nb+1]) / (EOState->Temperature[idex]   - EOState->Temperature[idex+nb+1]);
-                EOState->dPdT[idex+1] = (EOState->Pressure[idex+1] - EOState->Pressure[idex+nb+2]) / (EOState->Temperature[idex+1] - EOState->Temperature[idex+nb+2]);
-                EOState->dPdT[idex+2] = (EOState->Pressure[idex+2] - EOState->Pressure[idex+nb+3]) / (EOState->Temperature[idex+2] - EOState->Temperature[idex+nb+3]);
-                EOState->dPdT[idex+3] = (EOState->Pressure[idex+3] - EOState->Pressure[idex+nb+4]) / (EOState->Temperature[idex+3] - EOState->Temperature[idex+nb+4]);
-                EOState->dPdT[idex+4] = (EOState->Pressure[idex+4] - EOState->Pressure[idex+nb+5]) / (EOState->Temperature[idex+4] - EOState->Temperature[idex+nb+5]);
-                
-                idex = idex + 5;
-            }
+        fscanf(eosfilet,"%*[^\n]%*c");
+        fscanf(eosfilet,"%lf%*s%d%d%*c", &drhob, & nb, & ne);
+
+        fscanf(eosfilep,"%*[^\n]%*c%*[^\n]%*c");
+        fscanf(eosfilemb,"%*[^\n]%*c%*[^\n]%*c");
+
+        int ngrid = (nb + 1) * (ne + 1);
+        int nline = ngrid/5; // 5 columns per line
+
+        for(int i = 0; i < nline; ++i)
+        {
+            fscanf(eosfilet,"%le %le %le %le %le\n", & EOState->Temperature[idx], & EOState->Temperature[idx+1], & EOState->Temperature[idx+2],
+                   & EOState->Temperature[idx+3], & EOState->Temperature[idx+4]);
+
+            fscanf(eosfilep,"%le %le %le %le %le\n", & EOState->Pressure[idx], & EOState->Pressure[idx+1], & EOState->Pressure[idx+2],
+                   & EOState->Pressure[idx+3], & EOState->Pressure[idx+4]);
+
+            fscanf(eosfilemb,"%le %le %le %le %le\n", & EOState->alphab[idx], & EOState->alphab[idx+1], & EOState->alphab[idx+2],
+                   & EOState->alphab[idx+3], & EOState->alphab[idx+4]);
+
+            // store mu_B/T
+            for (int m = 0; m < 5; ++m)
+                EOState->alphab[idx+m] = EOState->alphab[idx+m]/EOState->Temperature[idx+m];
+
+            idx = idx + 5;
         }
-        
+
         fclose(eosfilet);
         fclose(eosfilep);
         fclose(eosfilemb);
-        fclose(eosfilechib);
     }
-        
+
     printf("NEOS table is read in.\n");
-#endif
+}
+
+void loadEquationOfState()
+{
+    switch (physics.eos) {
+        case EOS_NEOS:             readNEOSTables(); break;
+        case EOS_CONFORMAL_BARYON: readConformalBaryonTables(); break;
+        case EOS_WB:               printf("The Wuppertal-Budapest EOS (no baryon density) is used...\n"); break;
+        case EOS_CONFORMAL:        printf("The conformal EOS p = e/3 (no baryon density) is used...\n"); break;
+    }
 }
 
 /**************************************************************************************************************************************************/
@@ -261,12 +172,12 @@ PRECISION InferredPrimaryVariable(PRECISION e, PRECISION rhob, PRECISION e_start
 
 
 /**************************************************************************************************************************************************/
-/* The following two functions only defined for a specific EoS table, By Lipei Jan 18, 2018
+/* Zone lookups for the (e, rhob) tables, By Lipei Jan 18, 2018
 /* input units: e [1/fm^4], rhob [1/fm^3]; output: table units rescaled by hbarc*/
 /**************************************************************************************************************************************************/
 
 // (e, rhob) can lie in the triavial zone, the value will be trivially equal to the value at the edge of the nontrivial zone.
-PRECISION primaryVariablesEOS(PRECISION e, PRECISION rhob, const PRECISION * const __restrict__ EOS_Variable){
+static PRECISION primaryVariablesEOS(PRECISION e, PRECISION rhob, const PRECISION * const __restrict__ EOS_Variable){
     
     PRECISION e0 = e*HBARC;
     PRECISION rhob0 = rhob;
@@ -323,7 +234,7 @@ PRECISION primaryVariablesEOS(PRECISION e, PRECISION rhob, const PRECISION * con
 }
 
 // very similar to primaryVariablesEOS, but some numbers are different
-PRECISION primaryVariablesConformalEOS(PRECISION e, PRECISION rhob, const PRECISION * const __restrict__ EOS_Variable){
+static PRECISION primaryVariablesConformalEOS(PRECISION e, PRECISION rhob, const PRECISION * const __restrict__ EOS_Variable){
     
     PRECISION e0 = e*HBARC;
     PRECISION rhob0 = rhob;
@@ -379,211 +290,14 @@ PRECISION primaryVariablesConformalEOS(PRECISION e, PRECISION rhob, const PRECIS
     }
 }
 
-// a function returns temperature, pressure and chemical potential over temperature together, note outputs have units in fm
-void getPrimaryVariablesCombo(PRECISION e, PRECISION rhob, PRECISION * const __restrict__ PrimaryVariables){
-#ifndef EOS_with_baryon
-#ifndef CONFORMAL_EOS // EOS2
-    PrimaryVariables[0] = equilibriumPressureWB(e);
-    PrimaryVariables[1] = effectiveTemperatureWB(e);
-    PrimaryVariables[2] = 0.0;
-#else // EOS1
-    PrimaryVariables[0] = e/3.0;
-    PrimaryVariables[1] = powf(e/EOS_FACTOR, 0.25);
-    PrimaryVariables[2] = 0.0;
-#endif
-#else
-#ifndef CONFORMAL_EOS // EOS4
-    PRECISION e0 = e*HBARC;
-    PRECISION rhob0 = rhob;
-    
-    if((0<=e0) && (e0<0.0036))
-    {
-        if((0<=rhob0) && (rhob0<=0.00498)){//zone 1
-            PrimaryVariables[0] = InferredPrimaryVariable(e0, rhob0, 0.0, 0.0003, 500, 0.00001, 0, EOState->Pressure)/HBARC;
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, rhob0, 0.0, 0.0003, 500, 0.00001, 0, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, rhob0, 0.0, 0.0003, 500, 0.00001, 0, EOState->alphab);
-        }
-        else{
-            PrimaryVariables[0] = InferredPrimaryVariable(e0, 0.00499, 0.0, 0.0003, 500, 0.00001, 0, EOState->Pressure)/HBARC;
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, 0.00499, 0.0, 0.0003, 500, 0.00001, 0, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, 0.00499, 0.0, 0.0003, 500, 0.00001, 0, EOState->alphab);
-        }
-    }
-    else if((0.0036<=e0) && (e0<0.015))
-    {
-        if((0<=rhob0) && (rhob0<=0.0149)){//zone 2
-            PrimaryVariables[0] = InferredPrimaryVariable(e0, rhob0, 0.0036, 0.0006, 300, 0.00005, 6500, EOState->Pressure)/HBARC;
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, rhob0, 0.0036, 0.0006, 300, 0.00005, 6500, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, rhob0, 0.0036, 0.0006, 300, 0.00005, 6500, EOState->alphab);
-        }
-        else{
-            PrimaryVariables[0] = InferredPrimaryVariable(e0, 0.01495, 0.0036, 0.0006, 300, 0.00005, 6500, EOState->Pressure)/HBARC;
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, 0.01495, 0.0036, 0.0006, 300, 0.00005, 6500, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, 0.01495, 0.0036, 0.0006, 300, 0.00005, 6500, EOState->alphab);
-        }
-    }
-    else if((0.015<=e0) && (e0<0.045))
-    {
-        if((0<=rhob0) && (rhob0<=0.0445)){//zone 3
-            PrimaryVariables[0] = InferredPrimaryVariable(e0, rhob0, 0.015, 0.001, 180, 0.00025, 12500, EOState->Pressure)/HBARC;
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, rhob0, 0.015, 0.001, 180, 0.00025, 12500, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, rhob0, 0.015, 0.001, 180, 0.00025, 12500, EOState->alphab);
-        }
-        else{
-            PrimaryVariables[0] = InferredPrimaryVariable(e0, 0.04475, 0.015, 0.001, 180, 0.00025, 12500, EOState->Pressure)/HBARC;
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, 0.04475, 0.015, 0.001, 180, 0.00025, 12500, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, 0.04475, 0.015, 0.001, 180, 0.00025, 12500, EOState->alphab);
-        }
-    }
-    else if((0.045<=e0) && (e0<0.455))
-    {
-        if((0<=rhob0) && (rhob0<=0.496)){//zone 4
-            PrimaryVariables[0] = InferredPrimaryVariable(e0, rhob0, 0.045, 0.01, 250, 0.002, 18080, EOState->Pressure)/HBARC;
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, rhob0, 0.045, 0.01, 250, 0.002, 18080, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, rhob0, 0.045, 0.01, 250, 0.002, 18080, EOState->alphab);
-        }
-        else{
-            PrimaryVariables[0] = InferredPrimaryVariable(e0, 0.498, 0.045, 0.01, 250, 0.002, 18080, EOState->Pressure)/HBARC;
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, 0.498, 0.045, 0.01, 250, 0.002, 18080, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, 0.498, 0.045, 0.01, 250, 0.002, 18080, EOState->alphab);
-        }
-    }
-    else if((0.455<=e0) && (e0<20.355))
-    {
-        if((0<=rhob0) && (rhob0<=3.48)){//zone 5
-            PrimaryVariables[0] = InferredPrimaryVariable(e0, rhob0, 0.455, 0.1, 350, 0.01, 28580, EOState->Pressure)/HBARC;
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, rhob0, 0.455, 0.1, 350, 0.01, 28580, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, rhob0, 0.455, 0.1, 350, 0.01, 28580, EOState->alphab);
-        }
-        else{
-            PrimaryVariables[0] = InferredPrimaryVariable(e0, 3.49, 0.455, 0.1, 350, 0.01, 28580, EOState->Pressure)/HBARC;
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, 3.49, 0.455, 0.1, 350, 0.01, 28580, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, 3.49, 0.455, 0.1, 350, 0.01, 28580, EOState->alphab);
-        }
-    }
-    else if((20.355<=e0)&(e0<219.355))
-    {
-        if((0<=rhob0) && (rhob0<=12.4)){//zone 6
-            PrimaryVariables[0] = InferredPrimaryVariable(e0, rhob0, 20.355, 1, 250, 0.05, 98580, EOState->Pressure)/HBARC;
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, rhob0, 20.355, 1, 250, 0.05, 98580, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, rhob0, 20.355, 1, 250, 0.05, 98580, EOState->alphab);
-        }
-        else{
-            PrimaryVariables[0] = InferredPrimaryVariable(e0, 12.45, 20.355, 1, 250, 0.05, 98580, EOState->Pressure)/HBARC;
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, 12.45, 20.355, 1, 250, 0.05, 98580, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, 12.45, 20.355, 1, 250, 0.05, 98580, EOState->alphab);
-        }
-    }
-    else
-    {
-        if((0<=rhob0) && (rhob0<=39.6)){//zone 7
-            PrimaryVariables[0] = InferredPrimaryVariable(e0, rhob0, 219.355, 10, 200, 0.2, 148580, EOState->Pressure)/HBARC;
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, rhob0, 219.355, 10, 200, 0.2, 148580, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, rhob0, 219.355, 10, 200, 0.2, 148580, EOState->alphab);
-        }
-        else{
-            PrimaryVariables[0] = InferredPrimaryVariable(e0, 39.8, 219.355, 10, 200, 0.2, 148580, EOState->Pressure)/HBARC;
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, 39.8, 219.355, 10, 200, 0.2, 148580, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, 39.8, 219.355, 10, 200, 0.2, 148580, EOState->alphab);
-        }
-    }
-#else // conformal EOS3
-    PRECISION e0 = e*HBARC;
-    PRECISION rhob0 = rhob;
-    
-    PrimaryVariables[0] = e/3.0;
-    
-    if((0<=e0) && (e0<0.0036))
-    {
-        if((0<=rhob0) && (rhob0<=0.0249)){//zone 1
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, rhob0, 0.0, 0.0003, 500, 0.00005, 0, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, rhob0, 0.0, 0.0003, 500, 0.00005, 0, EOState->alphab);
-        }
-        else{
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, 0.02495, 0.0, 0.0003, 500, 0.00005, 0, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, 0.02495, 0.0, 0.0003, 500, 0.00005, 0, EOState->alphab);
-        }
-    }
-    else if((0.0036<=e0) && (e0<0.015))
-    {
-        if((0<=rhob0) && (rhob0<=0.0740)){//zone 2
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, rhob0, 0.0036, 0.0006, 300, 0.00025, 6500, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, rhob0, 0.0036, 0.0006, 300, 0.00025, 6500, EOState->alphab);
-        }
-        else{
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, 0.07475, 0.0036, 0.0006, 300, 0.00025, 6500, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, 0.07475, 0.0036, 0.0006, 300, 0.00025, 6500, EOState->alphab);
-        }
-    }
-    else if((0.015<=e0) && (e0<0.045))
-    {
-        if((0<=rhob0) && (rhob0<=0.445)){//zone 3
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, rhob0, 0.015, 0.001, 180, 0.0025, 12500, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, rhob0, 0.015, 0.001, 180, 0.0025, 12500, EOState->alphab);
-        }
-        else{
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, 0.4475, 0.015, 0.001, 180, 0.0025, 12500, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, 0.4475, 0.015, 0.001, 180, 0.0025, 12500, EOState->alphab);
-        }
-    }
-    else if((0.045<=e0) && (e0<0.455))
-    {
-        if((0<=rhob0) && (rhob0<=1.488)){//zone 4
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, rhob0, 0.045, 0.01, 250, 0.006, 18080, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, rhob0, 0.045, 0.01, 250, 0.006, 18080, EOState->alphab);
-        }
-        else{
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, 1.494, 0.045, 0.01, 250, 0.006, 18080, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, 1.494, 0.045, 0.01, 250, 0.006, 18080, EOState->alphab);
-        }
-    }
-    else if((0.455<=e0) && (e0<20.355))
-    {
-        if((0<=rhob0) && (rhob0<=6.96)){//zone 5
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, rhob0, 0.455, 0.1, 350, 0.02, 28580, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, rhob0, 0.455, 0.1, 350, 0.02, 28580, EOState->alphab);
-        }
-        else{
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, 6.98, 0.455, 0.1, 350, 0.02, 28580, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, 6.98, 0.455, 0.1, 350, 0.02, 28580, EOState->alphab);
-        }
-    }
-    else if((20.355<=e0)&(e0<219.355))
-    {
-        if((0<=rhob0) && (rhob0<=24.8)){//zone 6
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, rhob0, 20.355, 1, 250, 0.1, 98580, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, rhob0, 20.355, 1, 250, 0.1, 98580, EOState->alphab);
-        }
-        else{
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, 24.9, 20.355, 1, 250, 0.1, 98580, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, 24.9, 20.355, 1, 250, 0.1, 98580, EOState->alphab);
-        }
-    }
-    else
-    {
-        if((0<=rhob0) && (rhob0<=39.6)){//zone 7
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, rhob0, 219.355, 10, 200, 0.2, 148580, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, rhob0, 219.355, 10, 200, 0.2, 148580, EOState->alphab);
-        }
-        else{
-            PrimaryVariables[1] = InferredPrimaryVariable(e0, 39.8, 219.355, 10, 200, 0.2, 148580, EOState->Temperature)/HBARC;
-            PrimaryVariables[2] = InferredPrimaryVariable(e0, 39.8, 219.355, 10, 200, 0.2, 148580, EOState->alphab);
-        }
-    }
-#endif
-#endif
-}
 
 /**************************************************************************************************************************************************/
-/* Equation of State, functions X(e, rhob)
-/* 1. without rhob: (1) conformal (2) Wuppertal-Budapest
-/* 2. with rhob: (1) conformal (2) PRC 98 (2018) 034916
+/* Equation of State, functions X(e, rhob), dispatched on physics.eos
 /**************************************************************************************************************************************************/
 
 PRECISION equilibriumEntropy(PRECISION e, PRECISION rhob, PRECISION p, PRECISION T, PRECISION alphaB){
     PRECISION s = (e + p) / T - alphaB * rhob;
     if(s<0.0){
-        //printf("Warning: s=%f\t e=%f\t rhob=%f, set to be zero!\n",s,e,rhob);
         s = 1.e-10;
     }
     return s;
@@ -591,75 +305,46 @@ PRECISION equilibriumEntropy(PRECISION e, PRECISION rhob, PRECISION p, PRECISION
 
 // hbarc to give unitless output
 PRECISION chemicalPotentialOverT(PRECISION e, PRECISION rhob){
-#ifndef EOS_with_baryon
-    return 0.0;
-#else
-#ifndef CONFORMAL_EOS
-    return primaryVariablesEOS(e, rhob, EOState->alphab)*HBARC;
-#else
-    return primaryVariablesConformalEOS(e, rhob, EOState->alphab)*HBARC;
-#endif
-#endif
+    switch (physics.eos) {
+        case EOS_NEOS:             return primaryVariablesEOS(e, rhob, EOState->alphab)*HBARC;
+        case EOS_CONFORMAL_BARYON: return primaryVariablesConformalEOS(e, rhob, EOState->alphab)*HBARC;
+        default:                   return 0.0;
+    }
 }
 
 PRECISION equilibriumPressure(PRECISION e, PRECISION rhob) {
-#ifndef EOS_with_baryon
-#ifndef CONFORMAL_EOS
-    return equilibriumPressureWB(e);
-#else
-    return e/3.0;
-#endif
-#else
-#ifndef CONFORMAL_EOS
-    return primaryVariablesEOS(e, fabs(rhob), EOState->Pressure);
-#else
-    return e/3.0;
-#endif
-#endif
+    switch (physics.eos) {
+        case EOS_NEOS: return primaryVariablesEOS(e, fabs(rhob), EOState->Pressure);
+        case EOS_WB:   return equilibriumPressureWB(e);
+        default:       return e/3.0;
+    }
 }
 
 PRECISION effectiveTemperature(PRECISION e, PRECISION rhob) {
-#ifndef EOS_with_baryon
-#ifndef CONFORMAL_EOS
-    return effectiveTemperatureWB(e);
-#else
-    return powf(e/EOS_FACTOR, 0.25);
-#endif
-#else
-#ifndef CONFORMAL_EOS
-    return primaryVariablesEOS(e, fabs(rhob), EOState->Temperature);
-#else
-    return primaryVariablesConformalEOS(e, fabs(rhob), EOState->Temperature);
-#endif
-#endif
+    switch (physics.eos) {
+        case EOS_NEOS:             return primaryVariablesEOS(e, fabs(rhob), EOState->Temperature);
+        case EOS_CONFORMAL_BARYON: return primaryVariablesConformalEOS(e, fabs(rhob), EOState->Temperature);
+        case EOS_WB:               return effectiveTemperatureWB(e);
+        default:                   return powf(e/EOS_FACTOR, 0.25);
+    }
 }
 
 PRECISION speedOfSoundSquared(PRECISION e, PRECISION rhob) {
-#ifndef EOS_with_baryon
-#ifndef CONFORMAL_EOS
-    return dpdeWB(e);
-#else
-    return 1/3.0;
-#endif
-#else
-#ifndef CONFORMAL_EOS
-    PRECISION p = equilibriumPressure(e, rhob);
-    PRECISION dp_drhob = dPdRhob(e, rhob);
-    PRECISION dp_de = dPdE(e, rhob);
-    return dp_de + rhob / (e + p) * dp_drhob;
-#else
-    return 1/3.0;
-#endif
-#endif
+    switch (physics.eos) {
+        case EOS_NEOS: {
+            PRECISION p = equilibriumPressure(e, rhob);
+            PRECISION dp_drhob = dPdRhob(e, rhob);
+            PRECISION dp_de = dPdE(e, rhob);
+            return dp_de + rhob / (e + p) * dp_drhob;
+        }
+        case EOS_WB: return dpdeWB(e);
+        default:     return 1/3.0;
+    }
 }
 
 PRECISION dPdRhob(PRECISION e, PRECISION rhob){
-#ifndef EOS_with_baryon
-    return 0.0;
-#else
-#ifndef CONFORMAL_EOS
-    //return primaryVariablesEOS(e, rhob, EOState->dpdrhob);
-    
+    if (physics.eos != EOS_NEOS) return 0.0;
+
     // here e0 unit is GeV/fm^3
     PRECISION e0 = e*HBARC;
     PRECISION delta_rhob = 0.0;
@@ -691,21 +376,15 @@ PRECISION dPdRhob(PRECISION e, PRECISION rhob){
         p0 = primaryVariablesEOS(e, rhob, EOState->Pressure);
         return (pp-p0)/(rhobp - rhob);
     }
-#else
-    return 0.0;
-#endif
-#endif
 }
 
 PRECISION dPdE(PRECISION e, PRECISION rhob) {
-#ifndef EOS_with_baryon
-#ifndef CONFORMAL_EOS
-    return dpdeWB(e);
-#else
-    return 1.0/3.0;
-#endif
-#else
-#ifndef CONFORMAL_EOS
+    switch (physics.eos) {
+        case EOS_NEOS: break;
+        case EOS_WB:   return dpdeWB(e);
+        default:       return 1.0/3.0;
+    }
+
     PRECISION e0 = e*HBARC;
     PRECISION delta_e = 0;
     if((0<=e0) && (e0<0.0036))
@@ -735,65 +414,7 @@ PRECISION dPdE(PRECISION e, PRECISION rhob) {
         p0 = primaryVariablesEOS(e, rhob, EOState->Pressure);
         return (pp-p0)/(ep - e);
     }
-#else
-    return 1.0/3.0;
-#endif
-#endif
 }
-
-// dp/dT at fixed rhob
-PRECISION dPdT(PRECISION e, PRECISION rhob) {
-    /*PRECISION e0 = e*HBARC;
-    PRECISION delta_e = 0;
-    if((0<=e0) && (e0<0.0036))
-        delta_e = 0.0003;
-    else if((0.0036<=e0) && (e0<0.015))
-        delta_e = 0.0006;
-    else if((0.015<=e0) && (e0<0.045))
-        delta_e = 0.001;
-    else if((0.045<=e0) && (e0<0.455))
-        delta_e = 0.01;
-    else if((0.455<=e0) && (e0<20.355))
-        delta_e = 0.1;
-    else if((20.355<=e0)&(e0<219.355))
-        delta_e = 1;
-    else
-        delta_e = 10;
-    
-    PRECISION ep, em, pp, pm, p0;
-    ep = (e0 + 0.1 * delta_e)/HBARC;
-    em = (e0 - 0.1 * delta_e)/HBARC;
-    
-    PRECISION pPrimaryVariables[3], mPrimaryVariables[3];
-    PRECISION dp, dT;
-    
-    getPrimaryVariablesCombo(ep, rhob, pPrimaryVariables);
-    
-    if(em>=0){
-        getPrimaryVariablesCombo(em, rhob, mPrimaryVariables);
-        
-        dp = pPrimaryVariables[0] - mPrimaryVariables[0];
-        dT = pPrimaryVariables[1] - mPrimaryVariables[1];
-        
-        return dp/dT;
-    }else{
-        getPrimaryVariablesCombo(e, rhob, mPrimaryVariables);
-        
-        dp = pPrimaryVariables[0] - mPrimaryVariables[0];
-        dT = pPrimaryVariables[1] - mPrimaryVariables[1];
-        
-        return dp/dT;
-    }*/
-    
-    return primaryVariablesEOS(e, rhob, EOState->dPdT)*HBARC;
-    
-}
-
-// chiB
-PRECISION chiB(PRECISION e, PRECISION rhob) {
-    return primaryVariablesEOS(e, rhob, EOState->Chib)*HBARC;
-}
-
 
 
 /**************************************************************************************************************************************************/

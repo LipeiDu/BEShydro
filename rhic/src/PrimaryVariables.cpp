@@ -13,46 +13,19 @@
 #include "../include/LatticeParameters.h"
 #include "../include/FullyDiscreteKurganovTadmorScheme.h"
 #include "../include/EquationOfState.h"
+#include "../include/Physics.h"
 
 #define MAX_ITERS 1000
-
-#define Method_Newton
 
 /**************************************************************************************************************************************************/
 /* calculate v, u^tau or energy density, Newton method
 /**************************************************************************************************************************************************/
 
 // designed for the case without baryon evolution
-PRECISION energyDensityFromConservedVariables(PRECISION ePrev, PRECISION M0, PRECISION M, PRECISION Pi, PRECISION rhobPrev) {
-#ifndef CONFORMAL_EOS
-    PRECISION e0 = ePrev;    //initial guess for energy density
-    PRECISION rhob0 = rhobPrev;
-    for(int j = 0; j < MAX_ITERS; ++j) {
-        PRECISION p = equilibriumPressure(e0, rhobPrev);
-        PRECISION cs2 = dPdE(e0, rhobPrev);
-        PRECISION cst2 = p/e0;
-        
-        PRECISION A = M0*(1-cst2)+Pi;
-        PRECISION B = M0*(M0+Pi)-M;
-        PRECISION H = sqrtf(A*A+4*cst2*B);
-        PRECISION D = (A-H)/(2*cst2);
-        
-        PRECISION f = e0 + D;
-        PRECISION fp = 1 - ((cs2 - cst2)*(B + D*H - ((cs2 - cst2)*cst2*D*M0)/e0))/(cst2*e0*H);
-        
-        PRECISION e = e0 - f/fp;
-        if(fabs(e - e0) <=  0.001 * fabs(e)) return e;
-        e0 = e;
-    }
-    printf("ev0 = Maxiter.\t ePrev=%.3f,\t M0=%.3f,\t M=%.3f,\t Pi=%.3f \n",ePrev,M0,M,Pi);
-    return e0;
-#else
-    return fabs(sqrtf(4 * M0 * M0 - 3 * M) - M0);
-#endif
-}
-
 PRECISION energyDensityFromConservedVariables2(PRECISION ePrev, PRECISION M0, PRECISION M, PRECISION Pi, PRECISION rhobPrev) {
-#ifndef CONFORMAL_EOS
+    if (physics.eos == EOS_CONFORMAL || physics.eos == EOS_CONFORMAL_BARYON)
+        return fabs(sqrtf(4 * M0 * M0 - 3 * M) - M0);
+
     PRECISION e0 = ePrev;    //initial guess for energy density
     PRECISION rhob0 = rhobPrev;
     for(int j = 0; j < MAX_ITERS; ++j) {
@@ -72,9 +45,6 @@ PRECISION energyDensityFromConservedVariables2(PRECISION ePrev, PRECISION M0, PR
     }
     printf("ev0 = Maxiter.\t ePrev=%.3f,\t M0=%.3f,\t M=%.3f,\t Pi=%.3f \n",ePrev,M0,M,Pi);
     return e0;
-#else
-    return fabs(sqrtf(4 * M0 * M0 - 3 * M) - M0);
-#endif
 }
 
 // designed for the case with baryon evolution
@@ -150,70 +120,6 @@ PRECISION utauFromConservedVariables(PRECISION M0, PRECISION Ms, PRECISION Pi, P
 }
 
 /**************************************************************************************************************************************************/
-/* calculate v, u^tau, non-Newton method
-/**************************************************************************************************************************************************/
-
-// designed for the case with baryon evolution, not Newton method
-PRECISION velocityIterationFromConservedVariables(PRECISION M0, PRECISION Ms, PRECISION Pi, PRECISION N0, PRECISION vPrev) {
-    
-    PRECISION vRelativeError = 10.0;
-    
-    PRECISION v0 = vPrev;
-    
-    PRECISION e0 = M0 - vPrev * Ms;
-    PRECISION rhob0 = N0 * sqrt(1 - vPrev * vPrev);
-    
-    for(int j = 0; j < MAX_ITERS; ++j) {
-        
-        PRECISION p0 = equilibriumPressure(e0, rhob0);
-        
-        v0 = Ms/(M0 + p0 + Pi);
-        
-        vRelativeError = fabs(v0 - vPrev)/(v0 + 1.e-10);
-        
-        if (vRelativeError < 1.e-6) return v0;
-        
-        vPrev = v0;
-        e0 = M0 - vPrev * Ms;
-        rhob0 = N0 * sqrt(1 - vPrev * vPrev);
-    }
-    
-    printf("v0 = Maxiter.\t vPrev=%5e,\t M0=%5e,\t Ms=%5e,\t Pi=%5e,\t N0=%5e.\n",vPrev,M0,Ms,Pi,N0);
-    
-    return v0;
-}
-
-// designed for the case with baryon evolution, not Newton method
-PRECISION utauIterationFromConservedVariables(PRECISION M0, PRECISION Ms, PRECISION Pi, PRECISION N0, PRECISION utPrev) {
-    
-    PRECISION utRelativeError = 10.0;
-    
-    PRECISION ut0 = utPrev;
-    
-    PRECISION e0 = M0 - Ms * sqrt(1 - 1 / (utPrev * utPrev));
-    PRECISION rhob0 = N0 / utPrev;
-    
-    for(int j = 0; j < MAX_ITERS; ++j) {
-        
-        PRECISION p0 = equilibriumPressure(e0, rhob0);
-        
-        ut0 = sqrt((M0 + p0 + Pi)/(e0 + p0 + Pi));
-        
-        utRelativeError = fabs(ut0 - utPrev)/(ut0 + 1.e-10);
-        
-        if (utRelativeError < 1.e-4) return ut0;
-        
-        utPrev = ut0;
-        e0 = M0 - Ms * sqrt(1 - 1 / (utPrev * utPrev));
-        rhob0 = N0 / utPrev;
-    }
-    
-    printf("u0 = Maxiter.\t uPrev=%5e,\t M0=%5e,\t Ms=%5e,\t Pi=%5e,\t N0=%5e.\n",utPrev,M0,Ms,Pi,N0);
-    
-    return ut0;
-}
-
-/**************************************************************************************************************************************************/
 /* calculate primary variables u^\mu, e, rhob and pressure etc., from T^\tau^mu N^\tau and dissipative components
 /**************************************************************************************************************************************************/
 
@@ -223,38 +129,16 @@ void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, P
 	PRECISION ttx = q[1];
 	PRECISION tty = q[2];
 	PRECISION ttn = q[3];
-#ifdef PIMUNU
 	PRECISION pitt = q[4];
 	PRECISION pitx = q[5];
 	PRECISION pity = q[6];
 	PRECISION pitn = q[7];
-#else
-	PRECISION pitt = 0;
-	PRECISION pitx = 0;
-	PRECISION pity = 0;
-	PRECISION pitn = 0;
-#endif
-#ifdef PI
 	PRECISION Pi = q[NUMBER_CONSERVED_VARIABLES_NO_BULK];
-#else
-	PRECISION Pi = 0;
-#endif
-#ifdef NBMU
     PRECISION Nbt = q[NUMBER_CONSERVED_VARIABLES];
-#else
-    PRECISION Nbt = 0;
-#endif
-#ifdef VMU
     PRECISION nbt = q[NUMBER_CONSERVED_VARIABLES+1];
     PRECISION nbx = q[NUMBER_CONSERVED_VARIABLES+2];
     PRECISION nby = q[NUMBER_CONSERVED_VARIABLES+3];
     PRECISION nbn = q[NUMBER_CONSERVED_VARIABLES+4];
-#else
-    PRECISION nbt = 0;
-    PRECISION nbx = 0;
-    PRECISION nby = 0;
-    PRECISION nbn = 0;
-#endif
     
 	PRECISION M0 = ttt - pitt;
 	PRECISION M1 = ttx - pitx;
@@ -268,7 +152,7 @@ void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, P
     // SECTION I: baryon evolution is off
     //**************************************************************************
     
-#ifndef RootSolver_with_Baryon // Root Solver without Baryon
+    if (!physics.baryon) {
     
     *e = energyDensityFromConservedVariables2(ePrev, M0, M, Pi, rhobPrev);
 
@@ -284,7 +168,7 @@ void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, P
         printf("pitt=%.3f,\t pitx=%.3f,\t pity=%.3f,\t pitn=%.3f\n", pitt, pitx, pity, pitn);
     }
     
-    *p = equilibriumPressure(*e, *rhob);
+    *p = equilibriumPressure(*e, rhobPrev);
 
 	PRECISION P = *p + Pi;
 	PRECISION E = 1/(*e + P);
@@ -302,15 +186,14 @@ void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, P
     
     *seq = equilibriumEntropy(*e, 0.0, *p, *T, 0.0);
     
+        return;
+    }
+
     //**************************************************************************
     // SECTION II: baryon evolution is on
     //**************************************************************************
-    
-#else // RootSolver_with_Baryon
 
 
-    //**************************** Newton method ****************************
-#ifdef Method_Newton
     
     PRECISION v0 = 0;
     PRECISION u0 = 0;
@@ -397,64 +280,6 @@ void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, P
 
     *seq = equilibriumEntropy(*e, *rhob, *p, *T, *alphaB);
     
-    //**************************** non-Newton method ****************************
-#else
-    
-    PRECISION v0 = 0;
-    PRECISION u0 = 0;
-    
-    PRECISION vPrev = sqrt(1-1/(utPrev*utPrev));
-
-    v0 = velocityIterationFromConservedVariables(M0, Ms, Pi, N0, vPrev);
-    
-    if (isnan(v0)) {
-        printf("v0 = nan.\t vPrev=%5e,\t ePrev=%5e,\t M0=%5e,\t Ms=%5e,\t Pi=%5e,\t rhobPrev=%5e,\t d_nbt=%5e.\n",vPrev,ePrev,M0,Ms,Pi,rhobPrev,N0);
-    }
-    
-    if(v0<0.563624&&v0>=0){
-        
-        *e    = M0 - v0 * Ms;
-        *rhob = N0 * sqrt(1 - v0*v0);
-        
-        *p = equilibriumPressure(*e, *rhob);
-        
-        PRECISION P  = *p + Pi;
-        PRECISION v1 = M1/(M0 + P);
-        PRECISION v2 = M2/(M0 + P);
-        PRECISION v3 = M3/(M0 + P);
-        u0  = 1/sqrt(1 - v0*v0);
-        *ut = u0;
-        *ux = u0 * v1;
-        *uy = u0 * v2;
-        *un = u0 * v3;
-    }
-    else{
-        
-        u0 = utauIterationFromConservedVariables(M0, Ms, Pi, N0, utPrev);
-        
-        if (isnan(u0)) {
-            printf("u0 = nan.\t utPrev=%5e,\t ePrev=%5e,\t M0=%5e,\t Ms=%5e,\t Pi=%5e,\t rhobPrev=%5e,\t d_nbt=%5e.\n",utPrev,ePrev,M0,Ms,Pi,rhobPrev,N0);
-        }
-        
-        *e    = M0 - Ms * sqrt(1 - 1/(u0*u0));
-        *rhob = N0/u0;
-        
-        *p = equilibriumPressure(*e, *rhob);
-        
-        PRECISION P  = *p + Pi;
-        *ut = u0;
-        *ux = u0 * M1/(M0 + P);
-        *uy = u0 * M2/(M0 + P);
-        *un = u0 * M3/(M0 + P);
-    }
-    
-    *T = effectiveTemperature(*e, *rhob);
-    *alphaB = chemicalPotentialOverT(*e, *rhob);
-    *seq = equilibriumEntropy(*e, *rhob, *p, *T, *alphaB);
-    
-#endif
-    
-#endif // RootSolver_with_Baryon
 }
 
 
@@ -472,9 +297,6 @@ void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q
     ncz = lattice->numComputationalLatticePointsRapidity;
     
 #pragma omp parallel for collapse(3)
-#ifdef TILE
-#pragma unroll_and_jam
-#endif
     
     for(int k = 2; k < ncz-2; ++k) {
         for(int j = 2; j < ncy-2; ++j) {
@@ -492,7 +314,6 @@ void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q
                 q_s[1] = q->ttx[s];
                 q_s[2] = q->tty[s];
                 q_s[3] = q->ttn[s];
-#ifdef PIMUNU
                 q_s[4] = q->pitt[s];
                 q_s[5] = q->pitx[s];
                 q_s[6] = q->pity[s];
@@ -503,19 +324,12 @@ void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q
                 q_s[11] = q->piyy[s];
                 q_s[12] = q->piyn[s];
                 q_s[13] = q->pinn[s];
-#endif
-#ifdef PI
                 q_s[NUMBER_CONSERVED_VARIABLES_NO_BULK] = q->Pi[s];
-#endif
-#ifdef NBMU
                 q_s[NUMBER_CONSERVED_VARIABLES] = q->Nbt[s];
-#endif
-#ifdef VMU
                 q_s[NUMBER_CONSERVED_VARIABLES+1] = q->nbt[s];
                 q_s[NUMBER_CONSERVED_VARIABLES+2] = q->nbx[s];
                 q_s[NUMBER_CONSERVED_VARIABLES+3] = q->nby[s];
                 q_s[NUMBER_CONSERVED_VARIABLES+4] = q->nbn[s];
-#endif
             
                 // old flow velocity
                 PRECISION ut_s = uPrev->ut[s];
@@ -531,14 +345,11 @@ void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q
                 //**************************************************************************
                 // pass the updated value to external arries
                 //**************************************************************************
-#ifdef VMU                
-                if (rhob[s]<=1.e-2){
+                if (physics.baryonDiffusion && rhob[s]<=1.e-2){
 
                     q->nbt[s] = 1.e-6;
                     q->nbn[s] = 1.e-6;
-                        
                 }
-#endif                
                 e[s] = _e;
                 rhob[s]  = _rhob;
                 T[s] = _T;
@@ -551,9 +362,7 @@ void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q
                 u->uy[s] = _uy;
                 u->un[s] = _un;
 
-#ifdef NBMU
-                alphaB[s] = _alphaB;
-#endif
+                if (physics.baryon) alphaB[s] = _alphaB;
             }
         }
     }

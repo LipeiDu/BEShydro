@@ -26,6 +26,7 @@
 #include "../include/MonteCarloGlauberModel.h"
 #include "../include/HydroParameters.h"
 #include "../include/EquationOfState.h"
+#include "../include/Physics.h"
 #include "../include/TransportCoefficients.h"
 
 #include "../include/SourceTerms.h"
@@ -87,7 +88,6 @@ void setInitialTmunuFromFile(void * latticeParams, void * initCondParams, void *
                     u->uy[s] = uy_in;
                     u->un[s] = un_in;
 
-#ifdef PIMUNU
                     q->pitt[s] = pitt_in;
                     q->pitx[s] = pitx_in;
                     q->pity[s] = pity_in;
@@ -98,10 +98,7 @@ void setInitialTmunuFromFile(void * latticeParams, void * initCondParams, void *
                     q->piyy[s] = piyy_in;
                     q->piyn[s] = piyn_in;
                     q->pinn[s] = pinn_in;
-#endif
-#ifdef PI
                     q->Pi[s] = Pi_in;
-#endif
                 }
             }
         }
@@ -255,7 +252,6 @@ void setInitialTmunuFromFiles(void * latticeParams, void * initCondParams, void 
     }
     fclose(fileIn);
     
-#ifdef PIMUNU
     //pitt
     sprintf(fname, "%s/%s", rootDirectory, "/input/pitt.dat");
     fileIn = fopen(fname, "r");
@@ -465,8 +461,6 @@ void setInitialTmunuFromFiles(void * latticeParams, void * initCondParams, void 
         }
     }
     fclose(fileIn);
-#endif
-#ifdef PI
     //bulk
     sprintf(fname, "%s/%s", rootDirectory, "/input/bulk.dat");
     fileIn = fopen(fname, "r");
@@ -487,7 +481,6 @@ void setInitialTmunuFromFiles(void * latticeParams, void * initCondParams, void 
         }
     }
     fclose(fileIn);
-#endif
 }
 
 /**************************************************************************************************************************************************/
@@ -535,7 +528,6 @@ void setNbmuInitialCondition(void * latticeParams, void * initCondParams, void *
     int ny = lattice->numLatticePointsY;
     int nz = lattice->numLatticePointsRapidity;
     
-#ifdef VMU
     printf("Initialize \\nb^\\mu to be zero.\n");
     for(int i = 2; i < nx+2; ++i) {
         for(int j = 2; j < ny+2; ++j) {
@@ -548,7 +540,6 @@ void setNbmuInitialCondition(void * latticeParams, void * initCondParams, void *
             }
         }
     }
-#endif
 }
 
 /**************************************************************************************************************************************************/
@@ -581,7 +572,6 @@ void setPimunuNavierStokesInitialCondition(void * latticeParams, void * initCond
 				PRECISION T = effectiveTemperatureWB(e[s]);
 				if (T == 0) T = 1.e-3;
 				PRECISION pinn = -4.0/(3*t*t*t)*etabar*(e[s]+p[s])/T;
-#ifdef PIMUNU
 				q->pitt[s] = 0;
 				q->pitx[s] = 0;
 				q->pity[s] = 0;
@@ -592,7 +582,6 @@ void setPimunuNavierStokesInitialCondition(void * latticeParams, void * initCond
 				q->piyy[s] = -t*t*pinn/2;
 				q->piyn[s] = 0;
 				q->pinn[s] = pinn;
-#endif
 			}
 		}
 	}
@@ -640,9 +629,7 @@ void setPiNavierStokesInitialCondition(void * latticeParams, void * initCondPara
                         zetabar = LAMBDA_1*exp(-(x-1)/SIGMA_1) + LAMBDA_2*exp(-(x-1)/SIGMA_2)+0.001;
                     else if(x < 0.995)
                         zetabar = LAMBDA_3*exp((x-1)/SIGMA_3)+ LAMBDA_4*exp((x-1)/SIGMA_4)+0.03;
-#ifdef PI
                     q->Pi[s] = -zetabar*(e[s]+p[s])/T/t;
-#endif
             }
         }
     }
@@ -656,7 +643,6 @@ void setPimunuInitialCondition(void * latticeParams, void * initCondParams, void
 	int initializePimunuNavierStokes = hydro->initializePimunuNavierStokes;
     int initializePiNavierStokes = hydro->initializePiNavierStokes;
 
-#ifdef PIMUNU
 	if (initializePimunuNavierStokes==1) {
 		printf("Initialize \\pi^\\mu\\nu to its asymptotic Navier-Stokes value.\n");
 		setPimunuNavierStokesInitialCondition(latticeParams, initCondParams, hydroParams);
@@ -685,9 +671,7 @@ void setPimunuInitialCondition(void * latticeParams, void * initCondParams, void
 			}
 		}
 	}
-#endif
     
-#ifdef PI
     if (initializePiNavierStokes==1) {
         printf("Initialize \\Pi to its asymptotic Navier-Stokes value.\n");
         setPiNavierStokesInitialCondition(latticeParams, initCondParams, hydroParams);
@@ -710,7 +694,6 @@ void setPimunuInitialCondition(void * latticeParams, void * initCondParams, void
         }
         return;
     }
-#endif
 }
 
 /**************************************************************************************************************************************************/
@@ -808,7 +791,6 @@ void setLongitudinalExpansionInitialCondition(void * latticeParams, void * initC
                 u->uy[s] = 0;
                 u->un[s] = 0;
                 u->ut[s] = sqrt(1+ux*ux+uy*uy+t0*t0*un*un);
-#ifdef PIMUNU
                 q->pitt[s] = 0;
                 q->pitx[s] = 0;
                 q->pity[s] = 0;
@@ -819,13 +801,10 @@ void setLongitudinalExpansionInitialCondition(void * latticeParams, void * initC
                 q->piyy[s] = 0;
                 q->piyn[s] = 0;
                 q->pinn[s] = 0;
-#endif
-#ifdef VMU
                 q->nbt[s] = 0.0;
                 q->nbx[s] = 0.0;
                 q->nby[s] = 0.0;
                 q->nbn[s] = 0.0;
-#endif
             }
         }
     }
@@ -934,7 +913,6 @@ void setDynamicalSourceInitialCondition(void * latticeParams, void * initCondPar
                         u->un[s] = 0;
                         u->ut[s] = 0;//sqrt(1+ux*ux+uy*uy+t0*t0*un*un);
                         
-#ifdef PIMUNU
                         q->pitt[s] = 0;
                         q->pitx[s] = 0;
                         q->pity[s] = 0;
@@ -945,16 +923,11 @@ void setDynamicalSourceInitialCondition(void * latticeParams, void * initCondPar
                         q->piyy[s] = 0;
                         q->piyn[s] = 0;
                         q->pinn[s] = 0;
-#endif
-#ifdef PI
                         q->Pi[s] = 0;
-#endif
-#ifdef VMU
                         q->nbt[s] = 0;
                         q->nbx[s] = 0;
                         q->nby[s] = 0;
                         q->nbn[s] = 0;
-#endif
                     }
                 }
             }
@@ -995,7 +968,6 @@ void setDynamicalSourceInitialCondition(void * latticeParams, void * initCondPar
                             u->uy[s] = uy_in;
                             u->un[s] = un_in;
                             
-#ifdef PIMUNU
                             q->pitt[s] = pitt_in;
                             q->pitx[s] = pitx_in;
                             q->pity[s] = pity_in;
@@ -1006,10 +978,7 @@ void setDynamicalSourceInitialCondition(void * latticeParams, void * initCondPar
                             q->piyy[s] = piyy_in;
                             q->piyn[s] = piyn_in;
                             q->pinn[s] = pinn_in;
-#endif
-#ifdef PI
                             q->Pi[s] = Pi_in;
-#endif
                         }
                     }
                 }
@@ -1161,7 +1130,6 @@ void setMCGlauberInitialCondition(void * latticeParams, void * initCondParams, v
     
     double t0 = hydro->initialProperTimePoint;
 
-#ifndef Avg_MCGlauber
     double eT[nx*ny], eL[nz];
     double rhoLa[nz], rhoLb[nz];
     double Ta[nx*ny], Tb[nx*ny];
@@ -1206,122 +1174,6 @@ void setMCGlauberInitialCondition(void * latticeParams, void * initCondParams, v
     
     /*baryonden1.close();
     baryonden2.close();*/
-#else
-    double eT[201*201], eL[nz];
-    double rhoLa[nz], rhoLb[nz];
-    
-    FILE *file;
-    char fname[255];
-    
-    sprintf(fname, "%s/%s", rootDirectory, "/input/profiles/avgMCGlauberAu.dat");
-    file = fopen(fname, "r");
-    
-    if (file == NULL)
-    {
-        printf("Couldn't open avgMCGlauberAu.dat!\n");
-    }
-    else
-    {
-        double x, y, z, ed;
-        
-        for(int i = 2; i < 201+2; ++i) {
-            for(int j = 2; j < 201+2; ++j) {
-                fscanf(file,"%lf\t%lf\t%lf\t%lf\n", &x,&y,&z,&ed);
-                eT[i-2+(j-2)*201] = (PRECISION) ed;
-            }
-        }
-    }
-    
-    longitudinalEnergyDensityDistribution(eL, latticeParams, initCondParams);
-    longitudinalBaryonDensityDistribution(rhoLa, rhoLb, latticeParams, initCondParams);
-    
-    /*double es = 1.0 / t0 * (eL[50-2] * eT[100-2 + (100-2)*nx] + 1.e-5);
-    double rhobs = 1 / t0 * (0.332452 * (rhoLa[50-2] + rhoLb[50-2]) * eT[100-2+(100-2)*nx] + 1.e-5);
-    double seqs = 3.15 / t0 * (eL[50-2] * eT[100-2 + (100-2)*nx] + 1.e-5);
-    printf("es=%f\t rhobs=%f\t seqs=%f\n",es,rhobs,seqs);
-    printf("eTs=%f\t eLs=%f\t rhobLs=%f\n",eT[100-2 + (100-2)*nx],eL[50-2],(rhoLa[50-2] + rhoLb[50-2]));
-    
-    PRECISION PrimaryVariables[3];
-    getPrimaryVariablesCombo(es, rhobs, PrimaryVariables);
-    
-    double peq = PrimaryVariables[0];
-    double Teq = PrimaryVariables[1];
-    double alphaBeq = PrimaryVariables[2];
-    double Seq = equilibriumEntropy(es, rhobs, peq, Teq, alphaBeq);
-
-    printf("Seq=%f \n",Seq);*/
-    
-    /*PRECISION PrimaryVariables[3];
-    
-    for(int i = 0; i < 100; ++i){
-        
-        e0 = es * (3.05+i*0.01);
-        getPrimaryVariablesCombo(e0, rhobs, PrimaryVariables);
-        
-        double peq = PrimaryVariables[0];
-        double Teq = PrimaryVariables[1];
-        double alphaBeq = PrimaryVariables[2];
-        double Seq = equilibriumEntropy(e0, rhobs, peq, Teq, alphaBeq);
-        double ratio = fabs(seqs - Seq);
-        printf("i=%d\t e0=%f\t Seq=%f \n",i,e0,Seq);
-        
-        if(ratio<0.1) {printf("i=%d",i);exit(1);}
-    }*/
-    
-    
-    for(int i = 2; i < nx+2; ++i) {
-        for(int j = 2; j < ny+2; ++j) {
-            for(int k = 2; k < nz+2; ++k) {
-                int s = columnMajorLinearIndex(i, j, k, nx+4, ny+4);
-                
-                e[s] = (double) e0 / t0 * (eL[k-2] * eT[i-2 + (j-2)*nx] + 1.e-5);
-                rhob[s] = (double) 1 / t0 * (0.332452 * (rhoLa[k-2] + rhoLb[k-2]) * eT[i-2+(j-2)*nx] + 1.e-5);// normalization factor 0.33
-                p[s] = equilibriumPressure(e[s], rhob[s]);
-            }
-        }
-    }
-    
-    
-    /*double Ta[nx*ny], Tb[nx*ny];
-    int n1, n2;
-    
-    int nev = 1000;
-    double fac = 1/ (double) nev;
-    for(int n = 0; n < nev; ++n) {
-        
-        printf("nev=%d\n",n);
-        
-        monteCarloGlauberEnergyDensityTransverseProfile(eT, nx, ny, dx, dy, initCondParams, Ta, Tb, &n1, &n2);
-        
-        for(int i = 2; i < nx+2; ++i) {
-            for(int j = 2; j < ny+2; ++j) {
-                for(int k = 2; k < nz+2; ++k) {
-                    int s = columnMajorLinearIndex(i, j, k, nx+4, ny+4);
-                    
-                    e[s] += (double) fac * (eT[i-2 + (j-2)*nx] + 1.e-5);
-                }
-            }
-        }
-    }
-    
-    char avgmc[] = "output/avgMCGlauber.dat";
-    ofstream avgic(avgmc);
-    
-    for(int i = 2; i < nx+2; ++i) {
-        for(int j = 2; j < ny+2; ++j) {
-            for(int k = 2; k < nz+2; ++k) {
-                int s = columnMajorLinearIndex(i, j, k, nx+4, ny+4);
-                 
-                 avgic << setprecision(5) << setw(10) << (i-1 - (nx-1)/2) * dx <<setprecision(5)  << setw(10)  << (j-1 - (ny-1)/2) * dy
-                 << setprecision(5) << setw(10) << (k-1 - (nz-1)/2) * dz << setprecision(6) << setw(18) << e[s] << endl;
-            }
-        }
-    }
-    
-    avgic.close();
-    
-    exit(1);*/
-#endif
 }
 
 /**************************************************************************************************************************************************/
@@ -1346,7 +1198,6 @@ void setIdealGubserInitialCondition(void * latticeParams, void * initCondParams,
 
     double x,y,ed,u1,u2,rhod;
 
-#ifdef GUBSER_FILE
     FILE *file;
     char fname[255];
 
@@ -1376,41 +1227,6 @@ void setIdealGubserInitialCondition(void * latticeParams, void * initCondParams,
             }
         }
     }
-#else
-    double L = 1.0; // L is the q used in Gubser profile
-    
-    for(int i = 2; i < nx+2; ++i) {
-        for(int j = 2; j < ny+2; ++j) {
-            for(int k = 2; k < nz+2; ++k) {
-                
-                double x = (i-2 - (nx-1)/2.)*dx;
-                double y = (j-2 - (ny-1)/2.)*dy;
-                double r = sqrt(x*x+y*y);
-                
-                int s = columnMajorLinearIndex(i, j, k, nx+4, ny+4);
-
-                // T, e, and p with conformal EoS
-                
-                double C = 1.2;
-                double T = (C/t0) * pow(2*L*t0, 0.6666666666666667)/pow((1 + 2*L*L*(t0*t0 + r*r) + pow(L,4)*pow((t0*t0 - r*r),2)),0.3333333333333333);
-                
-                e[s] = (PRECISION) (13.9 * pow(T,4));
-                p[s] = e[s]/3.0;
-                rhob[s] = (PRECISION) (0.145 * 0.28 * pow(T,3));
-                
-                // Gubser flow profiles
-                
-                double phi = atanh(2.0 * L * L * t0 * r / (1.0 + L * L * t0 * t0 +  L * L * r * r));
-
-                u->ux[s] = (PRECISION) (sinh(phi)*x/r);
-                u->uy[s] = (PRECISION) (sinh(phi)*y/r);
-                u->un[s] = 0.0;
-                u->ut[s] = sqrt(1 + u->ux[s]*u->ux[s] + u->uy[s]*u->uy[s]);
-
-            }
-        }
-    }
-#endif
 }
 
 /**************************************************************************************************************************************************/
@@ -1458,7 +1274,6 @@ void setISGubserInitialCondition(void * latticeParams, const char *rootDirectory
                     u->uy[s] = u2;
                     u->un[s] = 0;
                     u->ut[s] = sqrt(1 + u1*u1 + u2*u2);
-#ifdef PIMUNU
                     q->pitt[s] = (PRECISION) pitt;
                     q->pitx[s] = (PRECISION) pitx;
                     q->pity[s] = (PRECISION) pity;
@@ -1469,14 +1284,11 @@ void setISGubserInitialCondition(void * latticeParams, const char *rootDirectory
                     q->piyy[s] = (PRECISION) piyy;
                     q->piyn[s] = (PRECISION) piyn;
                     q->pinn[s] = (PRECISION) pinn;
-#endif
                     rhob[s] = (PRECISION) rhod;
-#ifdef VMU
                     q->nbt[s] = 0;
                     q->nbx[s] = 0;
                     q->nby[s] = 0;
                     q->nbn[s] = nb;
-#endif
                 }
             }
         }
@@ -1574,12 +1386,10 @@ void setMusicInitialCondition(void * latticeParams, const char *rootDirectory) {
                         u->uy[s] = 0.;
                         u->un[s] = 0.;
                         u->ut[s] = 1.0;
-    #ifdef VMU
                         q->nbt[s] = 0.;
                         q->nbx[s] = 0.;
                         q->nby[s] = 0.;
                         q->nbn[s] = 0.;
-    #endif
                     }
                 }
             }
@@ -1611,8 +1421,8 @@ void setSodShockTubeInitialCondition(void * latticeParams, void * initCondParams
 
 			for(int k = 2; k < nz+2; ++k) {
 				int s = columnMajorLinearIndex(i, j, k, nx+4, ny+4);
-#ifndef NBMU
-#ifdef CONFORMAL_EOS
+				if (!physics.baryon) {
+				if (physics.eos == EOS_CONFORMAL) {
 				if(x > 0) 	e[s] = (PRECISION) (0.00778147);
 				else 			e[s] = (PRECISION) (0.124503);
 
@@ -1621,8 +1431,8 @@ void setSodShockTubeInitialCondition(void * latticeParams, void * initCondParams
 				u->uy[s] = 0;
 				u->un[s] = 0;
 				u->ut[s] = 1;
-#endif
-#else
+				}
+				} else {
                 if(x > 0)
                 {
                     p[s] = (PRECISION) (0.0625);
@@ -1640,7 +1450,7 @@ void setSodShockTubeInitialCondition(void * latticeParams, void * initCondParams
                 u->un[s] = 0;
                 u->ut[s] = 1;
 
-#endif
+				}
 			}
 		}
 	}
@@ -1878,12 +1688,10 @@ void GaussianProfile(void * latticeParams, void * initCondParams) {
                 u->uy[s] = 0.;
                 u->un[s] = 0.;
                 u->ut[s] = 1.0;
-#ifdef VMU
                 q->nbt[s] = 0.0;
                 q->nbx[s] = 0.0;
                 q->nby[s] = 0.0;
                 q->nbn[s] = 0.0;
-#endif
             }
         }
     }
@@ -1938,7 +1746,6 @@ void setSoundPropagationInitialCondition(void * latticeParams, void * initCondPa
                 u->uy[s] = 0;
                 u->un[s] = 0;
                 u->ut[s] = u0;
-#ifdef PIMUNU
                 q->pitt[s] = 0;
                 q->pitx[s] = 0;
                 q->pity[s] = 0;
@@ -1949,7 +1756,6 @@ void setSoundPropagationInitialCondition(void * latticeParams, void * initCondPa
                 q->piyy[s] = 0;
                 q->piyn[s] = 0;
                 q->pinn[s] = 0;
-#endif
             }
         }
     }

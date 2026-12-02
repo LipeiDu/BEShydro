@@ -8,6 +8,7 @@
 #include <math.h>
 
 #include "../include/DynamicalVariables.h"
+#include "../include/Physics.h"
 #include "../include/LatticeParameters.h"
 #include "../include/PrimaryVariables.h"
 #include "../include/FullyDiscreteKurganovTadmorScheme.h"
@@ -113,7 +114,6 @@ void allocateHostMemory(int len) {
 	q->ttx = (PRECISION *)calloc(len, bytes);
 	q->tty = (PRECISION *)calloc(len, bytes);
 	q->ttn = (PRECISION *)calloc(len, bytes);
-#ifdef PIMUNU
 	q->pitt = (PRECISION *)calloc(len, bytes);
 	q->pitx = (PRECISION *)calloc(len, bytes);
 	q->pity = (PRECISION *)calloc(len, bytes);
@@ -124,19 +124,12 @@ void allocateHostMemory(int len) {
 	q->piyy = (PRECISION *)calloc(len, bytes);
 	q->piyn = (PRECISION *)calloc(len, bytes);
 	q->pinn = (PRECISION *)calloc(len, bytes);
-#endif
-#ifdef PI
 	q->Pi = (PRECISION *)calloc(len, bytes);
-#endif
-#ifdef NBMU
     q->Nbt = (PRECISION *)calloc(len, bytes);
-#endif
-#ifdef VMU
     q->nbt = (PRECISION *)calloc(len, bytes);
     q->nbx = (PRECISION *)calloc(len, bytes);
     q->nby = (PRECISION *)calloc(len, bytes);
     q->nbn = (PRECISION *)calloc(len, bytes);
-#endif
 
 	// upated variables at the n+1 time step
 	Q = (CONSERVED_VARIABLES *)calloc(1, sizeof(CONSERVED_VARIABLES));
@@ -144,7 +137,6 @@ void allocateHostMemory(int len) {
 	Q->ttx = (PRECISION *)calloc(len, bytes);
 	Q->tty = (PRECISION *)calloc(len, bytes);
 	Q->ttn = (PRECISION *)calloc(len, bytes);
-#ifdef PIMUNU
 	Q->pitt = (PRECISION *)calloc(len, bytes);
 	Q->pitx = (PRECISION *)calloc(len, bytes);
 	Q->pity = (PRECISION *)calloc(len, bytes);
@@ -155,19 +147,12 @@ void allocateHostMemory(int len) {
 	Q->piyy = (PRECISION *)calloc(len, bytes);
 	Q->piyn = (PRECISION *)calloc(len, bytes);
 	Q->pinn = (PRECISION *)calloc(len, bytes);
-#endif
-#ifdef PI
 	Q->Pi = (PRECISION *)calloc(len, bytes);
-#endif
-#ifdef NBMU
     Q->Nbt = (PRECISION *)calloc(len, bytes);
-#endif
-#ifdef VMU
     Q->nbt = (PRECISION *)calloc(len, bytes);
     Q->nbx = (PRECISION *)calloc(len, bytes);
     Q->nby = (PRECISION *)calloc(len, bytes);
     Q->nbn = (PRECISION *)calloc(len, bytes);
-#endif
 
 	// updated variables at the intermediate time step
 	qS = (CONSERVED_VARIABLES *)calloc(1, sizeof(CONSERVED_VARIABLES));
@@ -175,7 +160,6 @@ void allocateHostMemory(int len) {
 	qS->ttx = (PRECISION *)calloc(len, bytes);
 	qS->tty = (PRECISION *)calloc(len, bytes);
 	qS->ttn = (PRECISION *)calloc(len, bytes);
-#ifdef PIMUNU
 	qS->pitt = (PRECISION *)calloc(len, bytes);
 	qS->pitx = (PRECISION *)calloc(len, bytes);
 	qS->pity = (PRECISION *)calloc(len, bytes);
@@ -186,49 +170,37 @@ void allocateHostMemory(int len) {
 	qS->piyy = (PRECISION *)calloc(len, bytes);
 	qS->piyn = (PRECISION *)calloc(len, bytes);
 	qS->pinn = (PRECISION *)calloc(len, bytes);
-#endif
-#ifdef PI
 	qS->Pi = (PRECISION *)calloc(len, bytes);
-#endif
-#ifdef NBMU
     qS->Nbt = (PRECISION *)calloc(len, bytes);
-#endif
-#ifdef VMU
     qS->nbt = (PRECISION *)calloc(len, bytes);
     qS->nbx = (PRECISION *)calloc(len, bytes);
     qS->nby = (PRECISION *)calloc(len, bytes);
     qS->nbn = (PRECISION *)calloc(len, bytes);
-#endif
     
     //=======================================================================
     // dynamical sources and Equation of State
     //=======================================================================
     
     // dynamical source terms
-#ifdef DYNAMICAL_SOURCE
+    if (physics.dynamicalSources) {
     Source = (DYNAMICAL_SOURCES *)calloc(1, sizeof(DYNAMICAL_SOURCES));
     Source->sourcet = (PRECISION *)calloc(len, bytes);
     Source->sourcex = (PRECISION *)calloc(len, bytes);
     Source->sourcey = (PRECISION *)calloc(len, bytes);
     Source->sourcen = (PRECISION *)calloc(len, bytes);
     Source->sourceb = (PRECISION *)calloc(len, bytes);
-#endif
+    }
     
     // equation of state table
     EOState = (EQUATION_OF_STATE *)calloc(1, sizeof(EQUATION_OF_STATE));
     EOState->Pressure      = (PRECISION *)calloc(188580, bytes);
     EOState->Temperature   = (PRECISION *)calloc(188580, bytes);
     EOState->alphab      = (PRECISION *)calloc(188580, bytes);
-    EOState->dpdrhob       = (PRECISION *)calloc(188580, bytes);
-    EOState->dPdT       = (PRECISION *)calloc(188580, bytes);
-    EOState->Chib       = (PRECISION *)calloc(188580, bytes);
     
     // baryon diffusion coefficients
-#ifdef VMU
     BaryDiffCoeff = (BARYON_DIFFUSION_COEFF *)calloc(1, sizeof(BARYON_DIFFUSION_COEFF));
     BaryDiffCoeff->sigmaB = (PRECISION *)calloc(128721, bytes);
     BaryDiffCoeff->DB = (PRECISION *)calloc(128721, bytes);
-#endif
     
     //=======================================================================
     // Slow modes at equilibrium
@@ -251,9 +223,6 @@ void setConservedVariables(double t, void * latticeParams) {
 	int ncy = lattice->numComputationalLatticePointsY;
     
 #pragma omp parallel for collapse(3)
-#ifdef TILE
-#pragma unroll_and_jam
-#endif
 
 	for (int k = N_GHOST_CELLS_M; k < nz+N_GHOST_CELLS_M; ++k) {
 		for (int j = N_GHOST_CELLS_M; j < ny+N_GHOST_CELLS_M; ++j) {
@@ -277,16 +246,12 @@ void setConservedVariables(double t, void * latticeParams) {
 				PRECISION pitx_s = 0;
 				PRECISION pity_s = 0;
 				PRECISION pitn_s = 0;
-#ifdef PIMUNU
 				pitt_s = q->pitt[s];
 				pitx_s = q->pitx[s];
 				pity_s = q->pity[s];
 				pitn_s = q->pitn[s];
-#endif
 				PRECISION Pi_s = 0;
-#ifdef PI
 				Pi_s = q->Pi[s];
-#endif
 
                 //=======================================================================
                 // initialize Tmunu, Nbmu, Temperature and potential
@@ -302,16 +267,14 @@ void setConservedVariables(double t, void * latticeParams) {
                 PRECISION nbt_s = 0;
                 T[s] = effectiveTemperature(e_s, rhob_s);
                 
-#ifdef VMU
                 nbt_s = q->nbt[s];
-#endif
-#ifdef NBMU
-                q->Nbt[s] = Nbt(rhob_s, ut_s, nbt_s);
+                if (physics.baryon) {
+                    q->Nbt[s] = Nbt(rhob_s, ut_s, nbt_s);
 
-                alphaB[s] = chemicalPotentialOverT(e_s, rhob_s);
+                    alphaB[s] = chemicalPotentialOverT(e_s, rhob_s);
 
-                seq[s] = equilibriumEntropy(e[s], rhob[s], p[s], T[s], alphaB[s]);
-#endif
+                    seq[s] = equilibriumEntropy(e[s], rhob[s], p[s], T[s], alphaB[s]);
+                }
                 
                 //=======================================================================
                 // initialize quantities at the previous step
@@ -329,6 +292,24 @@ void setConservedVariables(double t, void * latticeParams) {
 			}
 		}
 	}
+}
+
+
+/**************************************************************************************************************************************************/
+/* zero the currents that are switched off (initial conditions may have filled them)
+/**************************************************************************************************************************************************/
+
+void zeroDisabledCurrents(int len) {
+    for (int s = 0; s < len; ++s) {
+        if (!physics.shear) {
+            q->pitt[s] = 0; q->pitx[s] = 0; q->pity[s] = 0; q->pitn[s] = 0; q->pixx[s] = 0;
+            q->pixy[s] = 0; q->pixn[s] = 0; q->piyy[s] = 0; q->piyn[s] = 0; q->pinn[s] = 0;
+        }
+        if (!physics.bulk) q->Pi[s] = 0;
+        if (!physics.baryonDiffusion) {
+            q->nbt[s] = 0; q->nbx[s] = 0; q->nby[s] = 0; q->nbn[s] = 0;
+        }
+    }
 }
 
 
@@ -355,7 +336,6 @@ void setGhostCellVars(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * co
     q->ttx[s] = q->ttx[sBC];
     q->tty[s] = q->tty[sBC];
     q->ttn[s] = q->ttn[sBC];
-#ifdef PIMUNU
     q->pitt[s] = q->pitt[sBC];
     q->pitx[s] = q->pitx[sBC];
     q->pity[s] = q->pity[sBC];
@@ -366,24 +346,17 @@ void setGhostCellVars(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * co
     q->piyy[s] = q->piyy[sBC];
     q->piyn[s] = q->piyn[sBC];
     q->pinn[s] = q->pinn[sBC];
-#endif
-#ifdef PI
     q->Pi[s] = q->Pi[sBC];
-#endif
     
     seq[s] = seq[sBC];
     rhob[s] = rhob[sBC];
     T[s] = T[sBC];
-#ifdef NBMU
     q->Nbt[s] = q->Nbt[sBC];
     alphaB[s] = alphaB[sBC];
-#endif
-#ifdef VMU
     q->nbt[s] = q->nbt[sBC];
     q->nbx[s] = q->nbx[sBC];
     q->nby[s] = q->nby[sBC];
     q->nbn[s] = q->nbn[sBC];
-#endif
     
 }
 
@@ -512,24 +485,20 @@ void swapPrimaryVariables(PRECISION **arr1, PRECISION **arr2) {
 /**************************************************************************************************************************************************/
 
 void freeHostMemory() {
-#ifdef DYNAMICAL_SOURCE
+    if (physics.dynamicalSources) {
     free(Source->sourcet);
     free(Source->sourcex);
     free(Source->sourcey);
     free(Source->sourcen);
     free(Source->sourceb);
-#endif
+    free(Source);
+    }
 
     free(EOState->Pressure);
     free(EOState->Temperature);
     free(EOState->alphab);
-    free(EOState->dpdrhob);
-    free(EOState->dPdT);
-    free(EOState->Chib);
-#ifdef VMU
     free(BaryDiffCoeff->sigmaB);
     free(BaryDiffCoeff->DB);
-#endif
 
     free(rhob);
     free(rhobp);
@@ -540,15 +509,11 @@ void freeHostMemory() {
     free(T);
     free(Tp);
     free(TS);
-#ifdef NBMU
     free(q->Nbt);
-#endif
-#ifdef VMU
     free(q->nbt);
     free(q->nbx);
     free(q->nby);
     free(q->nbn);
-#endif
 
 	free(e);
 	free(p);
@@ -563,7 +528,6 @@ void freeHostMemory() {
 	free(q->ttx);
 	free(q->tty);
 	free(q->ttn);
-#ifdef PIMUNU
 	free(q->pitt);
 	free(q->pitx);
 	free(q->pity);
@@ -574,9 +538,6 @@ void freeHostMemory() {
 	free(q->piyy);
 	free(q->piyn);
 	free(q->pinn);
-#endif
-#ifdef PI
 	free(q->Pi);
-#endif
 	free(q);
 }

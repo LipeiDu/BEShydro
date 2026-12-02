@@ -17,6 +17,7 @@
 #include "../include/FluxLimiter.h"
 #include "../include/TransportCoefficients.h"
 #include "../include/HydroParameters.h"
+#include "../include/Physics.h"
 
 //#define USE_CARTESIAN_COORDINATES
 //#define MINMOD_FOR_U_AND_P
@@ -166,7 +167,6 @@ void setDissipativeSourceTerms(PRECISION * const __restrict__ pimunuRHS, PRECISI
     /* Sec. II source terms on RHS
     /*******************************************************************************/
     
-#ifdef PIMUNU
 	//*********************************************************\
 	//* I1
 	//*********************************************************/
@@ -257,8 +257,6 @@ void setDissipativeSourceTerms(PRECISION * const __restrict__ pimunuRHS, PRECISI
 	PRECISION dpiyy = 2 * beta_pi * syy - piyy * taupiInv - Iyy;
 	PRECISION dpiyn = 2 * beta_pi * syn - piyn * taupiInv - Iyn - (ut * piyn + un * pity) / t;
 	PRECISION dpinn = 2 * beta_pi * snn - pinn * taupiInv - Inn - 2 * (ut * pinn + un * pitn) / t;
-#endif
-#ifdef PI
     //*********************************************************\
     //* I_Pi
     //*********************************************************/
@@ -268,9 +266,7 @@ void setDissipativeSourceTerms(PRECISION * const __restrict__ pimunuRHS, PRECISI
 	//* bulk viscous pressure source terms, i.e. terms on RHS
 	//*********************************************************/
 	PRECISION dPi = -beta_Pi*theta - Pi*tauPiInv - I_Pi;
-#endif
 
-#ifdef VMU
     
     //*********************************************************\
     //* I1, I2, I3, I4
@@ -315,7 +311,6 @@ void setDissipativeSourceTerms(PRECISION * const __restrict__ pimunuRHS, PRECISI
     PRECISION dny = taunInv * kappaB * Nablay_alphaB - taunInv * nby - Iy;
     PRECISION dnn = taunInv * kappaB * Nablan_alphaB - taunInv * nbn - In - 1/t * (ut * nbn + un * nbt) ;
     
-#endif
     
     
     /*******************************************************************************/
@@ -325,7 +320,6 @@ void setDissipativeSourceTerms(PRECISION * const __restrict__ pimunuRHS, PRECISI
 	//*********************************************************\
 	//* time derivative of the dissipative quantities
 	//*********************************************************/
-#ifdef PIMUNU
 	pimunuRHS[0] = dpitt / ut + pitt * dkvk;
 	pimunuRHS[1] = dpitx / ut + pitx * dkvk;
 	pimunuRHS[2] = dpity / ut + pity * dkvk;
@@ -336,16 +330,11 @@ void setDissipativeSourceTerms(PRECISION * const __restrict__ pimunuRHS, PRECISI
 	pimunuRHS[7] = dpiyy / ut + piyy * dkvk;
 	pimunuRHS[8] = dpiyn / ut + piyn * dkvk;
 	pimunuRHS[9] = dpinn / ut + pinn * dkvk;
-#endif
-#ifdef PI
 	*piRHS = dPi / ut + Pi * dkvk;
-#endif
-#ifdef VMU
     nbmuRHS[0] = dnt / ut + nbt * dkvk;
     nbmuRHS[1] = dnx / ut + nbx * dkvk;
     nbmuRHS[2] = dny / ut + nby * dkvk;
     nbmuRHS[3] = dnn / ut + nbn * dkvk;
-#endif
 }
 
 
@@ -360,13 +349,11 @@ PRECISION d_dx
         S[n] = 0.0;
     }
     
-#ifndef IDEAL
 	//=========================================================
 	// spatial derivatives of the conserved variables \pi^{\mu\nu}
 	//=========================================================
 	PRECISION facX = 1/d_dx/2;
 	int ptr = 20; // 5 * n (with n = 4 corresponding to pitt)
-#ifdef PIMUNU
 	PRECISION dxpitt = (*(I + ptr + 3) - *(I + ptr + 1)) *facX;	ptr+=5;
 	PRECISION dxpitx = (*(I + ptr + 3) - *(I + ptr + 1)) *facX;	ptr+=5;
 	PRECISION dxpity = (*(I + ptr + 3) - *(I + ptr + 1)) *facX;	ptr+=5;
@@ -374,18 +361,13 @@ PRECISION d_dx
 	PRECISION dxpixx = (*(I + ptr + 3) - *(I + ptr + 1)) *facX;	ptr+=5;
 	PRECISION dxpixy = (*(I + ptr + 3) - *(I + ptr + 1)) *facX;	ptr+=5;
 	PRECISION dxpixn = (*(I + ptr + 3) - *(I + ptr + 1)) *facX; ptr+=20;
-#endif
-#ifdef PI
     PRECISION dxPi = (*(I + ptr + 3) - *(I + ptr + 1)) *facX; ptr+=5;
-#endif
     //=========================================================
     // spatial derivatives of the conserved variables \nb^{\mu}
     //=========================================================
-#ifdef VMU
     ptr+=5; // increased by 5 to start with nbt
     PRECISION dxnbt = (*(I + ptr + 3) - *(I + ptr + 1)) *facX; ptr+=5;
     PRECISION dxnbx = (*(I + ptr + 3) - *(I + ptr + 1)) *facX;
-#endif
 
 	PRECISION ut = u->ut[s];
 	PRECISION ux = u->ux[s];
@@ -394,33 +376,14 @@ PRECISION d_dx
 	// set dx terms in the source terms of T^\tau\mu
 	//=========================================================
 	PRECISION vx = ux / ut;
-#ifdef PIMUNU
-#ifndef PI
-	S[0] = dxpitt*vx - dxpitx;
-	S[1] = dxpitx*vx - dxpixx;
-#else
 	S[0] = dxpitt*vx - dxpitx - vx*dxPi;
 	S[1] = dxpitx*vx - dxpixx - dxPi;
-#endif
 	S[2] = dxpity*vx - dxpixy;
 	S[3] = dxpitn*vx - dxpixn;
-#else
-    S[0] = 0.0;
-    S[1] = 0.0;
-    S[2] = 0.0;
-    S[3] = 0.0;
-#endif
     //=========================================================
     // set dx terms in the source terms of baryon current
     //=========================================================
-#ifdef NBMU
-#ifdef VMU
     S[NUMBER_CONSERVED_VARIABLES] = dxnbt*vx - dxnbx;
-#else
-    S[NUMBER_CONSERVED_VARIABLES] = 0.0;
-#endif
-#endif
-#endif
 }
 
 
@@ -435,13 +398,11 @@ PRECISION d_dy
         S[n] = 0.0;
     }
     
-#ifndef IDEAL
 	//=========================================================
 	// spatial derivatives of the conserved variables \pi^{\mu\nu}
 	//=========================================================
 	PRECISION facY = 1/d_dy/2;
 	int ptr = 20; // 5 * n (with n = 4 corresponding to pitt)
-#ifdef PIMUNU
 	PRECISION dypitt = (*(J + ptr + 3) - *(J + ptr + 1)) *facY;	ptr+=5;
 	PRECISION dypitx = (*(J + ptr + 3) - *(J + ptr + 1)) *facY;	ptr+=5;
 	PRECISION dypity = (*(J + ptr + 3) - *(J + ptr + 1)) *facY;	ptr+=5;
@@ -449,18 +410,13 @@ PRECISION d_dy
 	PRECISION dypixy = (*(J + ptr + 3) - *(J + ptr + 1)) *facY;	ptr+=10;
 	PRECISION dypiyy = (*(J + ptr + 3) - *(J + ptr + 1)) *facY;	ptr+=5;
 	PRECISION dypiyn = (*(J + ptr + 3) - *(J + ptr + 1)) *facY; ptr+=10;
-#endif
-#ifdef PI
     PRECISION dyPi = (*(J + ptr + 3) - *(J + ptr + 1)) *facY; ptr+=5;
-#endif
     //=========================================================
     // spatial derivatives of the conserved variables \nb^{\mu}
     //=========================================================
-#ifdef VMU
     ptr+=5;
     PRECISION dynbt = (*(J + ptr + 3) - *(J + ptr + 1)) *facY; ptr+=10;
     PRECISION dynby = (*(J + ptr + 3) - *(J + ptr + 1)) *facY;
-#endif
     
 
 	PRECISION ut = u->ut[s];
@@ -470,33 +426,14 @@ PRECISION d_dy
 	// set dy terms in the source terms
 	//=========================================================
 	PRECISION vy = uy / ut;
-#ifdef PIMUNU
-#ifndef PI
-	S[0] = dypitt*vy - dypity;
-	S[2] = dypity*vy - dypiyy;
-#else
 	S[0] = dypitt*vy - dypity - vy*dyPi;
 	S[2] = dypity*vy - dypiyy - dyPi;
-#endif
 	S[1] = dypitx*vy - dypixy;
 	S[3] = dypitn*vy - dypiyn;
-#else
-    S[0] = 0.0;
-    S[1] = 0.0;
-    S[2] = 0.0;
-    S[3] = 0.0;
-#endif
     //=========================================================
     // set dy terms in the source terms of baryon current
     //=========================================================
-#ifdef NBMU
-#ifdef VMU
     S[NUMBER_CONSERVED_VARIABLES] = dynbt*vy - dynby;
-#else
-    S[NUMBER_CONSERVED_VARIABLES] = 0.0;
-#endif
-#endif
-#endif
 }
 
 
@@ -511,13 +448,11 @@ PRECISION d_dz
         S[n] = 0.0;
     }
     
-#ifndef IDEAL
 	//=========================================================
 	// spatial derivatives of the conserved variables \pi^{\mu\nu}
 	//=========================================================
 	PRECISION facZ = 1/d_dz/2;
 	int ptr = 20; // 5 * n (with n = 4 corresponding to pitt)
-#ifdef PIMUNU
 	PRECISION dnpitt = (*(K + ptr + 3) - *(K + ptr + 1)) *facZ;	ptr+=5;
 	PRECISION dnpitx = (*(K + ptr + 3) - *(K + ptr + 1)) *facZ;	ptr+=5;
 	PRECISION dnpity = (*(K + ptr + 3) - *(K + ptr + 1)) *facZ;	ptr+=5;
@@ -525,18 +460,13 @@ PRECISION d_dz
 	PRECISION dnpixn = (*(K + ptr + 3) - *(K + ptr + 1)) *facZ;	ptr+=10;
 	PRECISION dnpiyn = (*(K + ptr + 3) - *(K + ptr + 1)) *facZ;	ptr+=5;
 	PRECISION dnpinn = (*(K + ptr + 3) - *(K + ptr + 1)) *facZ; ptr+=5;
-#endif
-#ifdef PI
     PRECISION dnPi = (*(K + ptr + 3) - *(K + ptr + 1)) *facZ; ptr+=5;
-#endif
     //=========================================================
     // spatial derivatives of the conserved variables \nb^{\mu}
     //=========================================================
-#ifdef VMU
     ptr+=5;
     PRECISION dnnbt = (*(K + ptr + 3) - *(K + ptr + 1)) *facZ; ptr+=15;
     PRECISION dnnbn = (*(K + ptr + 3) - *(K + ptr + 1)) *facZ;
-#endif
     
     
 	PRECISION ut = u->ut[s];
@@ -546,33 +476,14 @@ PRECISION d_dz
 	// set dn terms in the source terms
 	//=========================================================
 	PRECISION vn = un / ut;
-#ifdef PIMUNU
-#ifndef PI
-	S[0] = dnpitt*vn - dnpitn;
-	S[3] = dnpitn*vn - dnpinn;
-#else
 	S[0] = dnpitt*vn - dnpitn - vn*dnPi;
 	S[3] = dnpitn*vn - dnpinn - dnPi/pow(t,2);
-#endif
 	S[1] = dnpitx*vn - dnpixn;
 	S[2] = dnpity*vn - dnpiyn;
-#else
-    S[0] = 0.0;
-    S[1] = 0.0;
-    S[2] = 0.0;
-    S[3] = 0.0;
-#endif
     //=========================================================
     // set dn terms in the source terms of baryon current
     //=========================================================
-#ifdef NBMU
-#ifdef VMU
     S[NUMBER_CONSERVED_VARIABLES] = dnnbt*vn - dnnbn;
-#else
-    S[NUMBER_CONSERVED_VARIABLES] = 0.0;
-#endif
-#endif
-#endif
 }
 
 
@@ -589,7 +500,6 @@ void loadSourceTerms2(const PRECISION * const __restrict__ Q, PRECISION * const 
 	PRECISION ttx = Q[1];
 	PRECISION tty = Q[2];
 	PRECISION ttn = Q[3];
-#ifdef PIMUNU
 	PRECISION pitt = Q[4];
 	PRECISION pitx = Q[5];
 	PRECISION pity = Q[6];
@@ -600,39 +510,12 @@ void loadSourceTerms2(const PRECISION * const __restrict__ Q, PRECISION * const 
 	PRECISION piyy = Q[11];
 	PRECISION piyn = Q[12];
 	PRECISION pinn = Q[13];
-#else
-	PRECISION pitt = 0;
-	PRECISION pitx = 0;
-	PRECISION pity = 0;
-	PRECISION pitn = 0;
-	PRECISION pixx = 0;
-	PRECISION pixy = 0;
-	PRECISION pixn = 0;
-	PRECISION piyy = 0;
-	PRECISION piyn = 0;
-	PRECISION pinn = 0;
-#endif
-#ifdef PI
 	PRECISION Pi = Q[NUMBER_CONSERVED_VARIABLES_NO_BULK];
-#else
-	PRECISION Pi = 0;
-#endif
-#ifdef NBMU
     PRECISION Nbt = Q[NUMBER_CONSERVED_VARIABLES];
-#else
-    PRECISION Nbt = 0;
-#endif
-#ifdef VMU
     PRECISION nbt = Q[NUMBER_CONSERVED_VARIABLES+1];
     PRECISION nbx = Q[NUMBER_CONSERVED_VARIABLES+2];
     PRECISION nby = Q[NUMBER_CONSERVED_VARIABLES+3];
     PRECISION nbn = Q[NUMBER_CONSERVED_VARIABLES+4];
-#else
-    PRECISION nbt = 0;
-    PRECISION nbx = 0;
-    PRECISION nby = 0;
-    PRECISION nbn = 0;
-#endif
 
 	//=========================================================
 	// primary variables
@@ -657,7 +540,6 @@ void loadSourceTerms2(const PRECISION * const __restrict__ Q, PRECISION * const 
     
     int stride = d_ncx * d_ncy;
     
-#ifndef MINMOD_FOR_U_AND_P
     
     // dx of u^{\mu} components
     PRECISION dxut = (*(utvec + s + 1) - *(utvec + s - 1)) * facX;
@@ -682,76 +564,15 @@ void loadSourceTerms2(const PRECISION * const __restrict__ Q, PRECISION * const 
     PRECISION dyp = (*(pvec + s + d_ncx) - *(pvec + s - d_ncx)) * facY;
     PRECISION dnp = (*(pvec + s + stride) - *(pvec + s - stride)) * facZ;
     
-#else
-    // dx of u^{\mu} components
-    PRECISION utxp1 = utvec[s+1];
-    PRECISION utxm1 = utvec[s-1];
-    PRECISION uxxp1 = uxvec[s+1];
-    PRECISION uxxm1 = uxvec[s-1];
-    PRECISION uyxp1 = uyvec[s+1];
-    PRECISION uyxm1 = uyvec[s-1];
-    PRECISION unxp1 = unvec[s+1];
-    PRECISION unxm1 = unvec[s-1];
-    
-    PRECISION dxut = approximateDerivative(utxm1,ut,utxp1) * facX * 2;
-    PRECISION dxux = approximateDerivative(uxxm1,ux,uxxp1) * facX * 2;
-    PRECISION dxuy = approximateDerivative(uyxm1,uy,uyxp1) * facX * 2;
-    PRECISION dxun = approximateDerivative(unxm1,un,unxp1) * facX * 2;
-    
-	// dy of u^{\mu} components
-    PRECISION utyp1 = utvec[s+d_ncx];
-    PRECISION utym1 = utvec[s-d_ncx];
-    PRECISION uxyp1 = uxvec[s+d_ncx];
-    PRECISION uxym1 = uxvec[s-d_ncx];
-    PRECISION uyyp1 = uyvec[s+d_ncx];
-    PRECISION uyym1 = uyvec[s-d_ncx];
-    PRECISION unyp1 = unvec[s+d_ncx];
-    PRECISION unym1 = unvec[s-d_ncx];
-    
-    PRECISION dyut = approximateDerivative(utym1,ut,utyp1) * facY * 2;
-    PRECISION dyux = approximateDerivative(uxym1,ux,uxyp1) * facY * 2;
-    PRECISION dyuy = approximateDerivative(uyym1,uy,uyyp1) * facY * 2;
-    PRECISION dyun = approximateDerivative(unym1,un,unyp1) * facY * 2;
-    
-	// dn of u^{\mu} components
-    PRECISION utnp1 = utvec[s+stride];
-    PRECISION utnm1 = utvec[s-stride];
-    PRECISION uxnp1 = uxvec[s+stride];
-    PRECISION uxnm1 = uxvec[s-stride];
-    PRECISION uynp1 = uyvec[s+stride];
-    PRECISION uynm1 = uyvec[s-stride];
-    PRECISION unnp1 = unvec[s+stride];
-    PRECISION unnm1 = unvec[s-stride];
-    
-    PRECISION dnut = approximateDerivative(utnm1,ut,utnp1) * facZ * 2;
-    PRECISION dnux = approximateDerivative(uxnm1,ux,uxnp1) * facZ * 2;
-    PRECISION dnuy = approximateDerivative(uynm1,uy,uynp1) * facZ * 2;
-    PRECISION dnun = approximateDerivative(unnm1,un,unnp1) * facZ * 2;
-    
-	// pressure
-    PRECISION pc = pvec[s];
-    PRECISION pxp1 = pvec[s+1];
-    PRECISION pxm1 = pvec[s-1];
-    PRECISION pyp1 = pvec[s+d_ncx];
-    PRECISION pym1 = pvec[s-d_ncx];
-    PRECISION pnp1 = pvec[s+stride];
-    PRECISION pnm1 = pvec[s-stride];
-    
-    PRECISION dxp = approximateDerivative(pxm1,pc,pxp1) * facX * 2;
-    PRECISION dyp = approximateDerivative(pym1,pc,pyp1) * facY * 2;
-    PRECISION dnp = approximateDerivative(pnm1,pc,pnp1) * facZ * 2;
-#endif
     
     //=========================================================
     //Calculate the gradient of chemical potential to temperature ratio
     //=========================================================
-#ifdef VMU
     PRECISION es = evec[s];
     PRECISION Ts  = Tvec[s];
     PRECISION rhobs = rhobvec[s];
     PRECISION alphaBs  = alphaBvec[s];
     
-#ifndef MINMOD_FOR_BARYON
     // derivatives of rhob
     PRECISION dtrhob = (rhobs - rhobp) / d_dt;
     PRECISION dxrhob = (*(rhobvec + s + 1) - *(rhobvec + s - 1)) * facX;
@@ -770,64 +591,6 @@ void loadSourceTerms2(const PRECISION * const __restrict__ Q, PRECISION * const 
     PRECISION dyalphaB = (*(alphaBvec + s + d_ncx) - *(alphaBvec + s - d_ncx)) * facY;
     PRECISION dnalphaB = (*(alphaBvec + s + stride) - *(alphaBvec + s - stride)) * facZ;
 
-#else
-    // derivatives of rhob
-    PRECISION rhobxp1 = rhobvec[s+1];
-    PRECISION rhobxp2 = rhobvec[s+2];
-    PRECISION rhobxm1 = rhobvec[s-1];
-    PRECISION rhobxm2 = rhobvec[s-2];
-    PRECISION rhobyp1 = rhobvec[s+d_ncx];
-    PRECISION rhobyp2 = rhobvec[s+2*d_ncx];
-    PRECISION rhobym1 = rhobvec[s-d_ncx];
-    PRECISION rhobym2 = rhobvec[s-2*d_ncx];
-    PRECISION rhobnp1 = rhobvec[s+stride];
-    PRECISION rhobnp2 = rhobvec[s+2*stride];
-    PRECISION rhobnm1 = rhobvec[s-stride];
-    PRECISION rhobnm2 = rhobvec[s-2*stride];
-    
-    PRECISION dtrhob = (rhobs - rhobp) / d_dt;
-    PRECISION dxrhob = approximateDerivative(rhobxm1,rhobs,rhobxp1) * facX * 2;
-    PRECISION dyrhob = approximateDerivative(rhobym1,rhobs,rhobyp1) * facY * 2;
-    PRECISION dnrhob = approximateDerivative(rhobnm1,rhobs,rhobnp1) * facZ * 2;
-    
-    // derivatives of T
-    PRECISION Txp1 = Tvec[s+1];
-    PRECISION Txp2 = Tvec[s+2];
-    PRECISION Txm1 = Tvec[s-1];
-    PRECISION Txm2 = Tvec[s-2];
-    PRECISION Typ1 = Tvec[s+d_ncx];
-    PRECISION Typ2 = Tvec[s+2*d_ncx];
-    PRECISION Tym1 = Tvec[s-d_ncx];
-    PRECISION Tym2 = Tvec[s-2*d_ncx];
-    PRECISION Tnp1 = Tvec[s+stride];
-    PRECISION Tnp2 = Tvec[s+2*stride];
-    PRECISION Tnm1 = Tvec[s-stride];
-    PRECISION Tnm2 = Tvec[s-2*stride];
-    
-    PRECISION dtT = (Ts - Tp) / d_dt;
-    PRECISION dxT = approximateDerivative(Txm1,Ts,Txp1) * facX * 2;
-    PRECISION dyT = approximateDerivative(Tym1,Ts,Typ1) * facY * 2;
-    PRECISION dnT = approximateDerivative(Tnm1,Ts,Tnp1) * facZ * 2;
-    
-    // derivatives of muB/T
-    PRECISION alphabxp1 = alphaBvec[s+1];
-    PRECISION alphabxp2 = alphaBvec[s+2];
-    PRECISION alphabxm1 = alphaBvec[s-1];
-    PRECISION alphabxm2 = alphaBvec[s-2];
-    PRECISION alphabyp1 = alphaBvec[s+d_ncx];
-    PRECISION alphabyp2 = alphaBvec[s+2*d_ncx];
-    PRECISION alphabym1 = alphaBvec[s-d_ncx];
-    PRECISION alphabym2 = alphaBvec[s-2*d_ncx];
-    PRECISION alphabnp1 = alphaBvec[s+stride];
-    PRECISION alphabnp2 = alphaBvec[s+2*stride];
-    PRECISION alphabnm1 = alphaBvec[s-stride];
-    PRECISION alphabnm2 = alphaBvec[s-2*stride];
-    
-    PRECISION dtalphaB = (alphaBs - alphaBp) / d_dt;
-    PRECISION dxalphaB = approximateDerivative(alphabxm1,alphaBs,alphabxp1) * facX * 2;
-    PRECISION dyalphaB = approximateDerivative(alphabym1,alphaBs,alphabyp1) * facY * 2;
-    PRECISION dnalphaB = approximateDerivative(alphabnm1,alphaBs,alphabnp1) * facZ * 2;
-#endif
     
     // gradient of rhob
     PRECISION ukdk_rhob = ut * dtrhob + ux * dxrhob + uy * dyrhob + un * dnrhob;
@@ -850,27 +613,6 @@ void loadSourceTerms2(const PRECISION * const __restrict__ Q, PRECISION * const 
     PRECISION Nablay_alphaB = -dyalphaB - uy * ukdk_alphaB;
     PRECISION Nablan_alphaB = -1/pow(t,2)*dnalphaB - un * ukdk_alphaB;
     
-#else
-    PRECISION es = evec[s];
-    PRECISION Ts  = Tvec[s];
-    PRECISION rhobs = rhobvec[s];
-    PRECISION alphaBs  = alphaBvec[s];
-    
-    PRECISION Nablat_rhob = 0;
-    PRECISION Nablax_rhob = 0;
-    PRECISION Nablay_rhob = 0;
-    PRECISION Nablan_rhob = 0;
-    
-    PRECISION Nablat_T = 0;
-    PRECISION Nablax_T = 0;
-    PRECISION Nablay_T = 0;
-    PRECISION Nablan_T = 0;
-    
-    PRECISION Nablat_alphaB = 0;
-    PRECISION Nablax_alphaB = 0;
-    PRECISION Nablay_alphaB = 0;
-    PRECISION Nablan_alphaB = 0;
-#endif
 
 	//=========================================================
 	// T^{\mu\nu} source terms
@@ -885,37 +627,25 @@ void loadSourceTerms2(const PRECISION * const __restrict__ Q, PRECISION * const 
     PRECISION dkvk = dxvx + dyvy + dnvn;
     
     // added dynamical source terms
-#ifdef DYNAMICAL_SOURCE
+    if (physics.dynamicalSources) {
 	S[0] = Source->sourcet[s] - (ttt / t + t * tnn) + dkvk*(pitt-p-Pi) - vx*dxp - vy*dyp - vn*dnp;
 	S[1] = Source->sourcex[s] - ttx/t -dxp + dkvk*pitx;
 	S[2] = Source->sourcey[s] - tty/t -dyp + dkvk*pity;
 	S[3] = Source->sourcen[s] - 3*ttn/t -dnp/pow(t,2) + dkvk*pitn;
-#else
+    } else {
     S[0] = - (ttt / t + t * tnn) + dkvk*(pitt-p-Pi) - vx*dxp - vy*dyp - vn*dnp;
     S[1] = - ttx/t -dxp + dkvk*pitx;
     S[2] = - tty/t -dyp + dkvk*pity;
     S[3] = - 3*ttn/t -dnp/pow(t,2) + dkvk*pitn;
-#endif
-#ifdef USE_CARTESIAN_COORDINATES
-	S[0] = + dkvk*(pitt-p-Pi) - vx*dxp - vy*dyp - vn*dnp;
-	S[1] = - dxp + dkvk*pitx;
-	S[2] = - dyp + dkvk*pity;
-	S[3] = - dnp + dkvk*pitn;
-#endif
+    }
 
     //=========================================================
     // N^{\mu} source terms
     //=========================================================
-#ifdef NBMU
-#ifdef DYNAMICAL_SOURCE
-    S[NUMBER_CONSERVED_VARIABLES] = Source->sourceb[s] - Nbt/t + dkvk*nbt;
-#else
-    S[NUMBER_CONSERVED_VARIABLES] = - Nbt/t + dkvk*nbt;
-#endif
-#ifdef USE_CARTESIAN_COORDINATES
-    S[NUMBER_CONSERVED_VARIABLES] = + dkvk*nbt;
-#endif
-#endif
+    if (physics.dynamicalSources)
+        S[NUMBER_CONSERVED_VARIABLES] = Source->sourceb[s] - Nbt/t + dkvk*nbt;
+    else
+        S[NUMBER_CONSERVED_VARIABLES] = - Nbt/t + dkvk*nbt;
 
 	//=========================================================
 	// Dissipative components source terms
@@ -927,13 +657,8 @@ void loadSourceTerms2(const PRECISION * const __restrict__ Q, PRECISION * const 
     
 	setDissipativeSourceTerms(pimunuRHS, &piRHS, nbmuRHS, nbt, nbx, nby, nbn, rhobs, Nablat_rhob, Nablax_rhob, Nablay_rhob, Nablan_rhob, alphaBs, Nablat_alphaB, Nablax_alphaB, Nablay_alphaB, Nablan_alphaB, Ts, Nablat_T, Nablax_T, Nablay_T, Nablan_T, seq, t, es, p, ut, ux, uy, un, utp, uxp, uyp, unp, pitt, pitx, pity, pitn, pixx, pixy, pixn, piyy, piyn, pinn, Pi, dxut, dyut, dnut, dxux, dyux, dnux, dxuy, dyuy, dnuy, dxun, dyun, dnun, dkvk, d_dt, hydroParams);
     
-#ifdef PIMUNU
-    for(unsigned int n = 0; n < NUMBER_PROPAGATED_PIMUNU_COMPONENTS; ++n) S[n+4] = pimunuRHS[n];// for shear
-#endif
-#ifdef PI
-    S[NUMBER_CONSERVED_VARIABLES_NO_BULK] = piRHS;// for bulk
-#endif
-#ifdef VMU
-    for(unsigned int n = 0; n < NUMBER_PROPAGATED_VMU_COMPONENTS; ++n) S[n+1+NUMBER_CONSERVED_VARIABLES] = nbmuRHS[n];// for baryon diffusion current
-#endif
+    // currents that are switched off get no source and therefore stay zero
+    for(unsigned int n = 0; n < NUMBER_PROPAGATED_PIMUNU_COMPONENTS; ++n) S[n+4] = physics.shear ? pimunuRHS[n] : 0.0;// for shear
+    S[NUMBER_CONSERVED_VARIABLES_NO_BULK] = physics.bulk ? piRHS : 0.0;// for bulk
+    for(unsigned int n = 0; n < NUMBER_PROPAGATED_VMU_COMPONENTS; ++n) S[n+1+NUMBER_CONSERVED_VARIABLES] = physics.baryonDiffusion ? nbmuRHS[n] : 0.0;// for baryon diffusion current
 }

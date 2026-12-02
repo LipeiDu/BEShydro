@@ -16,6 +16,7 @@
 #include "../include/InitialConditionParameters.h"
 #include "../include/HydroParameters.h"
 #include "../include/HydroPlugin.h"
+#include "../include/Physics.h"
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -83,6 +84,13 @@ int main(int argc, char **argv) {
 	config_init(&hydroConfig);
 	loadHydroParameters(&hydroConfig, cli.configDirectory, &hydroParams);
 	config_destroy (&hydroConfig);
+
+	// Set physics options (which currents are evolved, EOS, output) from hydro.properties
+	config_t physicsConfig;
+	config_init(&physicsConfig);
+	loadPhysicsOptions(&physicsConfig, cli.configDirectory);
+	config_destroy(&physicsConfig);
+	physics.dynamicalSources = (initCondParams.initialConditionType == 13);
 
     //=========================================
 	// Run hydro

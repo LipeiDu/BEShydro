@@ -11,6 +11,7 @@
 #include "../include/FullyDiscreteKurganovTadmorScheme.h"
 #include "../include/LatticeParameters.h"
 #include "../include/DynamicalVariables.h"
+#include "../include/Physics.h"
 #include "../include/SemiDiscreteKurganovTadmorScheme.h"
 #include "../include/HalfSiteExtrapolation.h"
 #include "../include/FluxFunctions.h"
@@ -47,9 +48,6 @@ void eulerStepKernelSource(PRECISION t, const CONSERVED_VARIABLES * const __rest
 {
     
 #pragma omp parallel for collapse(3)
-#ifdef TILE
-#pragma unroll_and_jam
-#endif
     
 	for(int k = 2; k < ncz-2; ++k) {
 		for(int j = 2; j < ncy-2; ++j) {
@@ -66,7 +64,6 @@ void eulerStepKernelSource(PRECISION t, const CONSERVED_VARIABLES * const __rest
 				Q[1] = currrentVars->ttx[s];
 				Q[2] = currrentVars->tty[s];
 				Q[3] = currrentVars->ttn[s];
-#ifdef PIMUNU
 				Q[4] = currrentVars->pitt[s];
 				Q[5] = currrentVars->pitx[s];
 				Q[6] = currrentVars->pity[s];
@@ -77,19 +74,12 @@ void eulerStepKernelSource(PRECISION t, const CONSERVED_VARIABLES * const __rest
 				Q[11] = currrentVars->piyy[s];
 				Q[12] = currrentVars->piyn[s];
 				Q[13] = currrentVars->pinn[s];
-#endif
-#ifdef PI
 				Q[NUMBER_CONSERVED_VARIABLES_NO_BULK] = currrentVars->Pi[s];
-#endif
-#ifdef NBMU
                 Q[NUMBER_CONSERVED_VARIABLES] = currrentVars->Nbt[s];
-#endif
-#ifdef VMU
                 Q[NUMBER_CONSERVED_VARIABLES+1] = currrentVars->nbt[s];
                 Q[NUMBER_CONSERVED_VARIABLES+2] = currrentVars->nbx[s];
                 Q[NUMBER_CONSERVED_VARIABLES+3] = currrentVars->nby[s];
                 Q[NUMBER_CONSERVED_VARIABLES+4] = currrentVars->nbn[s];
-#endif
 
                 //=====================================================================================
                 // II: source terms
@@ -99,9 +89,6 @@ void eulerStepKernelSource(PRECISION t, const CONSERVED_VARIABLES * const __rest
 				loadSourceTerms2(Q, S, u, up->ut[s], up->ux[s], up->uy[s], up->un[s], t, e, p, s, ncx, ncy, ncz, dt, dx, dy, dz, Source, rhob, rhobp[s], alphaB, alphaBp[s], T, Tp[s], seq[s], hydroParams);
                 
 				PRECISION result[NUMBER_ALL_EVOLVING_VARIABLES];
-#ifdef SIMD
-#pragma omp simd
-#endif
 				for (unsigned int n = 0; n < NUMBER_ALL_EVOLVING_VARIABLES; ++n) {
 					*(result+n) = *(Q+n) + dt * ( *(S+n) );
 				}
@@ -114,7 +101,6 @@ void eulerStepKernelSource(PRECISION t, const CONSERVED_VARIABLES * const __rest
 				updatedVars->ttx[s] = result[1];
 				updatedVars->tty[s] = result[2];
 				updatedVars->ttn[s] = result[3];
-#ifdef PIMUNU
 				updatedVars->pitt[s] = result[4];
 				updatedVars->pitx[s] = result[5];
 				updatedVars->pity[s] = result[6];
@@ -125,19 +111,12 @@ void eulerStepKernelSource(PRECISION t, const CONSERVED_VARIABLES * const __rest
 				updatedVars->piyy[s] = result[11];
 				updatedVars->piyn[s] = result[12];
 				updatedVars->pinn[s] = result[13];
-#endif
-#ifdef PI
 				updatedVars->Pi[s] = result[NUMBER_CONSERVED_VARIABLES_NO_BULK];
-#endif
-#ifdef NBMU
                 updatedVars->Nbt[s] = result[NUMBER_CONSERVED_VARIABLES];
-#endif
-#ifdef VMU
                 updatedVars->nbt[s] = result[NUMBER_CONSERVED_VARIABLES+1];
                 updatedVars->nbx[s] = result[NUMBER_CONSERVED_VARIABLES+2];
                 updatedVars->nby[s] = result[NUMBER_CONSERVED_VARIABLES+3];
                 updatedVars->nbn[s] = result[NUMBER_CONSERVED_VARIABLES+4];
-#endif
 			}
 		}
 	}
@@ -152,9 +131,6 @@ void eulerStepKernelX(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 {
     
 #pragma omp parallel for collapse(3)
-#ifdef TILE
-#pragma unroll_and_jam
-#endif
     
 	for(int k = 2; k < ncz-2; ++k) {
 		for(int j = 2; j < ncy-2; ++j) {
@@ -178,7 +154,6 @@ void eulerStepKernelX(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 				setNeighborCellsJK2(currrentVars->ttx,I,s,ptr,simm,sim,sip,sipp); ptr+=5;
 				setNeighborCellsJK2(currrentVars->tty,I,s,ptr,simm,sim,sip,sipp); ptr+=5;
 				setNeighborCellsJK2(currrentVars->ttn,I,s,ptr,simm,sim,sip,sipp); ptr+=5;
-#ifdef PIMUNU
 				setNeighborCellsJK2(currrentVars->pitt,I,s,ptr,simm,sim,sip,sipp); ptr+=5;
 				setNeighborCellsJK2(currrentVars->pitx,I,s,ptr,simm,sim,sip,sipp); ptr+=5;
 				setNeighborCellsJK2(currrentVars->pity,I,s,ptr,simm,sim,sip,sipp); ptr+=5;
@@ -189,19 +164,12 @@ void eulerStepKernelX(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 				setNeighborCellsJK2(currrentVars->piyy,I,s,ptr,simm,sim,sip,sipp); ptr+=5;
 				setNeighborCellsJK2(currrentVars->piyn,I,s,ptr,simm,sim,sip,sipp); ptr+=5;
 				setNeighborCellsJK2(currrentVars->pinn,I,s,ptr,simm,sim,sip,sipp); ptr+=5;
-#endif
-#ifdef PI
 				setNeighborCellsJK2(currrentVars->Pi,I,s,ptr,simm,sim,sip,sipp);  ptr+=5;
-#endif
-#ifdef NBMU
                 setNeighborCellsJK2(currrentVars->Nbt,I,s,ptr,simm,sim,sip,sipp); ptr+=5;
-#endif
-#ifdef VMU
                 setNeighborCellsJK2(currrentVars->nbt,I,s,ptr,simm,sim,sip,sipp); ptr+=5;
                 setNeighborCellsJK2(currrentVars->nbx,I,s,ptr,simm,sim,sip,sipp); ptr+=5;
                 setNeighborCellsJK2(currrentVars->nby,I,s,ptr,simm,sim,sip,sipp); ptr+=5;
                 setNeighborCellsJK2(currrentVars->nbn,I,s,ptr,simm,sim,sip,sipp); ptr+=5;
-#endif
                 
                 //=====================================================================================
                 // II: source terms
@@ -217,9 +185,6 @@ void eulerStepKernelX(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
                 
                 PRECISION Hx[NUMBER_ALL_EVOLVING_VARIABLES];
                 loadSourceTermsX(I, Hx, u, s, dx);
-#ifdef SIMD
-#pragma omp simd
-#endif                
 				for (unsigned int n = 0; n < NUMBER_ALL_EVOLVING_VARIABLES; ++n) {
                     *(result+n) = (*(Hbackwards+n) - *(Hforward+n))/dx + *(Hx+n);
                     *(result+n) *= dt;
@@ -234,7 +199,6 @@ void eulerStepKernelX(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 				updatedVars->ttx[s] += result[1];
 				updatedVars->tty[s] += result[2];
 				updatedVars->ttn[s] += result[3];
-#ifdef PIMUNU
 				updatedVars->pitt[s] += result[4];
 				updatedVars->pitx[s] += result[5];
 				updatedVars->pity[s] += result[6];
@@ -245,19 +209,12 @@ void eulerStepKernelX(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 				updatedVars->piyy[s] += result[11];
 				updatedVars->piyn[s] += result[12];
 				updatedVars->pinn[s] += result[13];
-#endif
-#ifdef PI
 				updatedVars->Pi[s] += result[NUMBER_CONSERVED_VARIABLES_NO_BULK];
-#endif
-#ifdef NBMU
                 updatedVars->Nbt[s] += result[NUMBER_CONSERVED_VARIABLES];
-#endif
-#ifdef VMU
                 updatedVars->nbt[s] += result[NUMBER_CONSERVED_VARIABLES+1];
                 updatedVars->nbx[s] += result[NUMBER_CONSERVED_VARIABLES+2];
                 updatedVars->nby[s] += result[NUMBER_CONSERVED_VARIABLES+3];
                 updatedVars->nbn[s] += result[NUMBER_CONSERVED_VARIABLES+4];
-#endif
 			}
 		}
 	}
@@ -272,9 +229,6 @@ void eulerStepKernelY(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 {
     
 #pragma omp parallel for collapse(3)
-#ifdef TILE
-#pragma unroll_and_jam
-#endif
     
 	for(int k = 2; k < ncz-2; ++k) {
 		for(int j = 2; j < ncy-2; ++j) {
@@ -299,7 +253,6 @@ void eulerStepKernelY(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 				setNeighborCellsJK2(currrentVars->ttx,J,s,ptr,sjmm,sjm,sjp,sjpp); ptr+=5;
 				setNeighborCellsJK2(currrentVars->tty,J,s,ptr,sjmm,sjm,sjp,sjpp); ptr+=5;
 				setNeighborCellsJK2(currrentVars->ttn,J,s,ptr,sjmm,sjm,sjp,sjpp); ptr+=5;
-#ifdef PIMUNU
 				setNeighborCellsJK2(currrentVars->pitt,J,s,ptr,sjmm,sjm,sjp,sjpp); ptr+=5;
 				setNeighborCellsJK2(currrentVars->pitx,J,s,ptr,sjmm,sjm,sjp,sjpp); ptr+=5;
 				setNeighborCellsJK2(currrentVars->pity,J,s,ptr,sjmm,sjm,sjp,sjpp); ptr+=5;
@@ -310,19 +263,12 @@ void eulerStepKernelY(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 				setNeighborCellsJK2(currrentVars->piyy,J,s,ptr,sjmm,sjm,sjp,sjpp); ptr+=5;
 				setNeighborCellsJK2(currrentVars->piyn,J,s,ptr,sjmm,sjm,sjp,sjpp); ptr+=5;
 				setNeighborCellsJK2(currrentVars->pinn,J,s,ptr,sjmm,sjm,sjp,sjpp); ptr+=5;
-#endif
-#ifdef PI
 				setNeighborCellsJK2(currrentVars->Pi,J,s,ptr,sjmm,sjm,sjp,sjpp);  ptr+=5;
-#endif
-#ifdef NBMU
                 setNeighborCellsJK2(currrentVars->Nbt,J,s,ptr,sjmm,sjm,sjp,sjpp); ptr+=5;
-#endif
-#ifdef VMU
                 setNeighborCellsJK2(currrentVars->nbt,J,s,ptr,sjmm,sjm,sjp,sjpp); ptr+=5;
                 setNeighborCellsJK2(currrentVars->nbx,J,s,ptr,sjmm,sjm,sjp,sjpp); ptr+=5;
                 setNeighborCellsJK2(currrentVars->nby,J,s,ptr,sjmm,sjm,sjp,sjpp); ptr+=5;
                 setNeighborCellsJK2(currrentVars->nbn,J,s,ptr,sjmm,sjm,sjp,sjpp); ptr+=5;
-#endif
                 
                 //=====================================================================================
                 // II: source terms
@@ -338,9 +284,6 @@ void eulerStepKernelY(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 
                 PRECISION Hy[NUMBER_ALL_EVOLVING_VARIABLES];
 				loadSourceTermsY(J, Hy, u, s, dy);
-#ifdef SIMD
-#pragma omp simd
-#endif 
                 for (unsigned int n = 0; n < NUMBER_ALL_EVOLVING_VARIABLES; ++n) {
                     *(result+n) = (*(Hbackwards+n) - *(Hforward+n))/dy + *(Hy+n);
                     *(result+n) *= dt;
@@ -354,7 +297,6 @@ void eulerStepKernelY(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 				updatedVars->ttx[s] += result[1];
 				updatedVars->tty[s] += result[2];
 				updatedVars->ttn[s] += result[3];
-#ifdef PIMUNU
 				updatedVars->pitt[s] += result[4];
 				updatedVars->pitx[s] += result[5];
 				updatedVars->pity[s] += result[6];
@@ -365,19 +307,12 @@ void eulerStepKernelY(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 				updatedVars->piyy[s] += result[11];
 				updatedVars->piyn[s] += result[12];
 				updatedVars->pinn[s] += result[13];
-#endif
-#ifdef PI
 				updatedVars->Pi[s] += result[NUMBER_CONSERVED_VARIABLES_NO_BULK];
-#endif
-#ifdef NBMU
                 updatedVars->Nbt[s] += result[NUMBER_CONSERVED_VARIABLES];
-#endif
-#ifdef VMU
                 updatedVars->nbt[s] += result[NUMBER_CONSERVED_VARIABLES+1];
                 updatedVars->nbx[s] += result[NUMBER_CONSERVED_VARIABLES+2];
                 updatedVars->nby[s] += result[NUMBER_CONSERVED_VARIABLES+3];
                 updatedVars->nbn[s] += result[NUMBER_CONSERVED_VARIABLES+4];
-#endif
 			}
 		}
 	}
@@ -392,9 +327,6 @@ void eulerStepKernelZ(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 {
     
 #pragma omp parallel for collapse(3)
-#ifdef TILE
-#pragma unroll_and_jam
-#endif
     
 	for(int k = 2; k < ncz-2; ++k) {
 		for(int j = 2; j < ncy-2; ++j) {
@@ -420,7 +352,6 @@ void eulerStepKernelZ(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 				setNeighborCellsJK2(currrentVars->ttx,K,s,ptr,skmm,skm,skp,skpp); ptr+=5;
 				setNeighborCellsJK2(currrentVars->tty,K,s,ptr,skmm,skm,skp,skpp); ptr+=5;
 				setNeighborCellsJK2(currrentVars->ttn,K,s,ptr,skmm,skm,skp,skpp); ptr+=5;
-#ifdef PIMUNU
 				setNeighborCellsJK2(currrentVars->pitt,K,s,ptr,skmm,skm,skp,skpp); ptr+=5;
 				setNeighborCellsJK2(currrentVars->pitx,K,s,ptr,skmm,skm,skp,skpp); ptr+=5;
 				setNeighborCellsJK2(currrentVars->pity,K,s,ptr,skmm,skm,skp,skpp); ptr+=5;
@@ -431,19 +362,12 @@ void eulerStepKernelZ(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 				setNeighborCellsJK2(currrentVars->piyy,K,s,ptr,skmm,skm,skp,skpp); ptr+=5;
 				setNeighborCellsJK2(currrentVars->piyn,K,s,ptr,skmm,skm,skp,skpp); ptr+=5;
 				setNeighborCellsJK2(currrentVars->pinn,K,s,ptr,skmm,skm,skp,skpp); ptr+=5;
-#endif
-#ifdef PI
 				setNeighborCellsJK2(currrentVars->Pi,K,s,ptr,skmm,skm,skp,skpp); ptr+=5;
-#endif
-#ifdef NBMU
                 setNeighborCellsJK2(currrentVars->Nbt,K,s,ptr,skmm,skm,skp,skpp); ptr+=5;
-#endif
-#ifdef VMU
                 setNeighborCellsJK2(currrentVars->nbt,K,s,ptr,skmm,skm,skp,skpp); ptr+=5;
                 setNeighborCellsJK2(currrentVars->nbx,K,s,ptr,skmm,skm,skp,skpp); ptr+=5;
                 setNeighborCellsJK2(currrentVars->nby,K,s,ptr,skmm,skm,skp,skpp); ptr+=5;
                 setNeighborCellsJK2(currrentVars->nbn,K,s,ptr,skmm,skm,skp,skpp); ptr+=5;
-#endif
                 
                 //=====================================================================================
                 // II: source terms
@@ -459,9 +383,6 @@ void eulerStepKernelZ(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 
                 PRECISION Hz[NUMBER_ALL_EVOLVING_VARIABLES];
 				loadSourceTermsZ(K, Hz, u, s, t, dz);
-#ifdef SIMD
-#pragma omp simd
-#endif
                 for (unsigned int n = 0; n < NUMBER_ALL_EVOLVING_VARIABLES; ++n) {
                     *(result+n) = (*(Hbackwards+n) - *(Hforward+n))/dz + *(Hz+n);
                     *(result+n) *= dt;
@@ -475,7 +396,6 @@ void eulerStepKernelZ(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 				updatedVars->ttx[s] += result[1];
 				updatedVars->tty[s] += result[2];
 				updatedVars->ttn[s] += result[3];
-#ifdef PIMUNU
 				updatedVars->pitt[s] += result[4];
 				updatedVars->pitx[s] += result[5];
 				updatedVars->pity[s] += result[6];
@@ -486,19 +406,12 @@ void eulerStepKernelZ(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 				updatedVars->piyy[s] += result[11];
 				updatedVars->piyn[s] += result[12];
 				updatedVars->pinn[s] += result[13];
-#endif
-#ifdef PI
 				updatedVars->Pi[s] += result[NUMBER_CONSERVED_VARIABLES_NO_BULK];
-#endif
-#ifdef NBMU
                 updatedVars->Nbt[s] += result[NUMBER_CONSERVED_VARIABLES];
-#endif
-#ifdef VMU
                 updatedVars->nbt[s] += result[NUMBER_CONSERVED_VARIABLES+1];
                 updatedVars->nbx[s] += result[NUMBER_CONSERVED_VARIABLES+2];
                 updatedVars->nby[s] += result[NUMBER_CONSERVED_VARIABLES+3];
                 updatedVars->nbn[s] += result[NUMBER_CONSERVED_VARIABLES+4];
-#endif
 			}
 		}
 	}
@@ -513,9 +426,6 @@ void convexCombinationEulerStepKernel(const CONSERVED_VARIABLES * const __restri
 {
     
 #pragma omp parallel for collapse(3)
-#ifdef TILE
-#pragma unroll_and_jam
-#endif
     
 	for(int k = 2; k < ncz-2; ++k) {
 		for(int j = 2; j < ncy-2; ++j) {
@@ -529,7 +439,6 @@ void convexCombinationEulerStepKernel(const CONSERVED_VARIABLES * const __restri
 				Q->tty[s] /= 2;
 				Q->ttn[s] += q->ttn[s];
 				Q->ttn[s] /= 2;
-#ifdef PIMUNU
 				Q->pitt[s] += q->pitt[s];
 				Q->pitt[s] /= 2;
 				Q->pitx[s] += q->pitx[s];
@@ -550,16 +459,10 @@ void convexCombinationEulerStepKernel(const CONSERVED_VARIABLES * const __restri
 				Q->piyn[s] /= 2;
 				Q->pinn[s] += q->pinn[s];
 				Q->pinn[s] /= 2;
-#endif
-#ifdef PI
                 Q->Pi[s]   += q->Pi[s];
                 Q->Pi[s]   /= 2;
-#endif
-#ifdef NBMU
                 Q->Nbt[s]  += q->Nbt[s];
                 Q->Nbt[s]  /= 2;
-#endif
-#ifdef VMU
                 Q->nbt[s]  += q->nbt[s];
                 Q->nbt[s]  /= 2;
                 Q->nbx[s]  += q->nbx[s];
@@ -568,7 +471,6 @@ void convexCombinationEulerStepKernel(const CONSERVED_VARIABLES * const __restri
                 Q->nby[s]  /= 2;
                 Q->nbn[s]  += q->nbn[s];
                 Q->nbn[s]  /= 2;
-#endif
             }
 		}
 	}
@@ -611,9 +513,7 @@ void rungeKutta2(PRECISION t, PRECISION dt, CONSERVED_VARIABLES * __restrict__ q
     // calculate e, p and T etc. from the updated T^tau^mu and shear etc.
 	setInferredVariablesKernel(qS, e, p, u, uS, t, latticeParams, rhobS, alphaBS, TS, seq);
 
-#ifndef IDEAL
-	regulateDissipativeCurrents(t, qS, e, p, rhobS, uS, ncx, ncy, ncz);
-#endif
+	if (physics.dissipative) regulateDissipativeCurrents(t, qS, e, p, rhobS, uS, ncx, ncy, ncz);
 
 	setGhostCells(qS, e, p, uS, latticeParams, rhobS, alphaBS, TS, seq);
 
@@ -639,9 +539,7 @@ void rungeKutta2(PRECISION t, PRECISION dt, CONSERVED_VARIABLES * __restrict__ q
     // calculate e, p and T etc. from the updated T^tau^mu and shear etc. Q, e, p, u, rhob etc will store the final updated values
 	setInferredVariablesKernel(Q, e, p, uS, u, t, latticeParams, rhob, alphaB, T, seq);
     
-#ifndef IDEAL
-	regulateDissipativeCurrents(t, Q, e, p, rhob, u, ncx, ncy, ncz);
-#endif
+	if (physics.dissipative) regulateDissipativeCurrents(t, Q, e, p, rhob, u, ncx, ncy, ncz);
     
 	setGhostCells(Q, e, p, u, latticeParams, rhob, alphaB, T, seq);
     

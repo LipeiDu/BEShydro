@@ -25,7 +25,25 @@ This produces `./beshydro` in the repository root.
 
 or directly `./beshydro --config rhic-conf --output output --hydro`. The run must start from the repository root, since equation-of-state tables (`eos/`) and inputs (`input/`, `tests/`) are read relative to it.
 
-Which dissipative currents are evolved (shear `PIMUNU`, bulk `PI`, net baryon `NBMU`, baryon diffusion `VMU`) is currently selected at compile time in `rhic/include/DynamicalVariables.h`.
+## Configuration
+
+A run reads three files from the config directory:
+
+- `lattice.properties` – grid size and spacings, number of time steps
+- `ic.properties` – initial condition type and its parameters
+- `hydro.properties` – transport coefficients, **which currents are evolved**, equation of state, and output
+
+Physics and output options in `hydro.properties` (no recompilation needed):
+
+| key | values | default |
+|---|---|---|
+| `shear`, `bulk`, `baryon`, `baryonDiffusion` | `0` / `1` | all `1` |
+| `equationOfState` | `"neos"`, `"conformal-baryon"`, `"wb"`, `"conformal"` | `"neos"` |
+| `outputEveryNSteps` | integer | `100` |
+| `freezeoutEveryNSteps` | integer | `10` |
+| `outputVariables` | list of names, e.g. `["e", "T", "pinn"]` | set matching the enabled physics |
+
+See `rhic-conf/hydro.properties` for the documented defaults.
 
 ## Regression tests
 
@@ -33,6 +51,8 @@ Which dissipative currents are evolved (shear `PIMUNU`, bulk `PI`, net baryon `N
 tests/regression/run.sh ./beshydro /tmp/new          # run all cases
 python3 tests/regression/compare.py /tmp/ref /tmp/new # compare against a reference run
 ```
+
+The cases cover full DNMR with baryon diffusion (`bjorken`, `longitudinal`, `glauber2d`, `gaussian3d`), viscous without baryon (`glauber2d-viscous`), diffusion only (`longitudinal-diffusion`, `gubser` with the conformal EOS) and ideal hydro (`bjorken-ideal`).
 
 This code is based on a CPU version of **GPU-VH** developed by [arXiv:1608.06577](http://inspirehep.net/record/1482957). If you use **BEShydro**, please cite the papers above.
 

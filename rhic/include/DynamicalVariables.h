@@ -12,79 +12,26 @@
 /**************************************************************************************************************************************************/
 
 /*********************************************************/
-//Main switch//
-
-#define PIMUNU
-#define PI
-
-#define NBMU
-#define VMU
-
-#define RootSolver_with_Baryon
-#define EOS_with_baryon
-
-//#define DYNAMICAL_SOURCE
-
-
-/**************************************************************************************************************************************************/
-/*********************************************************/
-//Conservation laws//
+// Layout of the evolved variables. Every component always has a slot; which ones are
+// actually evolved is chosen at run time (see Physics.h / hydro.properties). Components
+// that are switched off stay identically zero.
+//
+//   0- 3  T^{tau mu}
+//   4-13  pi^{mu nu}  (tt, tx, ty, tn, xx, xy, xn, yy, yn, nn)
+//   14    Pi
+//   15    N^tau
+//   16-19 n^mu
 
 #define NUMBER_CONSERVATION_LAWS 4
-
-#ifndef NBMU
-#define NUMBER_BARYON_COMPONENTS 0
-#else
-#define NUMBER_BARYON_COMPONENTS 1
-#endif
-
-/*********************************************************/
-//Dissipative components//
-
-#ifndef PI
-#define NUMBER_PI_COMPONENTS 0
-#else
-#define NUMBER_PI_COMPONENTS 1
-#endif
-
-#ifndef PIMUNU
-#define NUMBER_PROPAGATED_PIMUNU_COMPONENTS 0
-#else
 #define NUMBER_PROPAGATED_PIMUNU_COMPONENTS 10
-#endif
-
-#ifndef VMU
-#define NUMBER_PROPAGATED_VMU_COMPONENTS 0
-#else
+#define NUMBER_PI_COMPONENTS 1
+#define NUMBER_BARYON_COMPONENTS 1
 #define NUMBER_PROPAGATED_VMU_COMPONENTS 4
-#endif
 
-/**************************************************************************************************************************************************/
-/*********************************************************/
-//Conservation variables//
-
-#define ALL_NUMBER_CONSERVATION_LAWS (NUMBER_CONSERVATION_LAWS+NUMBER_BARYON_COMPONENTS)// T^\tau\mu + N^\tau
-
-#define NUMBER_DISSIPATIVE_CURRENTS (NUMBER_PI_COMPONENTS+NUMBER_PROPAGATED_PIMUNU_COMPONENTS)// \pi^\tau\mu + \Pi
-
-#define ALL_NUMBER_DISSIPATIVE_CURRENTS (NUMBER_PI_COMPONENTS+NUMBER_PROPAGATED_VMU_COMPONENTS+NUMBER_PROPAGATED_PIMUNU_COMPONENTS)// \pi^\tau\mu + \Pi + V^\mu
-
-#define NUMBER_CONSERVED_VARIABLES_NO_BULK (NUMBER_CONSERVATION_LAWS+NUMBER_PROPAGATED_PIMUNU_COMPONENTS)// T^\tau\mu + \pi^\tau\mu
-
-#define NUMBER_CONSERVED_VARIABLES (NUMBER_CONSERVATION_LAWS+NUMBER_DISSIPATIVE_CURRENTS)// T^\tau\mu + \pi^\tau\mu + \Pi
-
-#define ALL_NUMBER_CONSERVED_VARIABLES (ALL_NUMBER_CONSERVATION_LAWS+ALL_NUMBER_DISSIPATIVE_CURRENTS)// T^\tau\mu + N^\tau + \pi^\tau\mu + \Pi + V^\mu
-
-#define NUMBER_ALL_EVOLVING_VARIABLES ALL_NUMBER_CONSERVED_VARIABLES// T^\tau\mu + N^\tau + \pi^\tau\mu + \Pi + V^\mu
-
-
-/**************************************************************************************************************************************************/
-/*********************************************************/
-//Ideal or DNMR hydro//
-
-#if ALL_NUMBER_DISSIPATIVE_CURRENTS==0
-#define IDEAL
-#endif
+#define NUMBER_CONSERVED_VARIABLES_NO_BULK (NUMBER_CONSERVATION_LAWS+NUMBER_PROPAGATED_PIMUNU_COMPONENTS)// index of Pi
+#define NUMBER_CONSERVED_VARIABLES (NUMBER_CONSERVED_VARIABLES_NO_BULK+NUMBER_PI_COMPONENTS)// index of N^tau
+#define ALL_NUMBER_CONSERVED_VARIABLES (NUMBER_CONSERVED_VARIABLES+NUMBER_BARYON_COMPONENTS+NUMBER_PROPAGATED_VMU_COMPONENTS)
+#define NUMBER_ALL_EVOLVING_VARIABLES ALL_NUMBER_CONSERVED_VARIABLES
 
 /*********************************************************/
 //Precision control//
@@ -102,7 +49,6 @@ typedef struct
 	PRECISION *ttx;
 	PRECISION *tty;
 	PRECISION *ttn;
-#ifdef PIMUNU
 	PRECISION *pitt;
 	PRECISION *pitx;
 	PRECISION *pity;
@@ -113,19 +59,12 @@ typedef struct
 	PRECISION *piyy;
 	PRECISION *piyn;
 	PRECISION *pinn;
-#endif
-#ifdef PI
 	PRECISION *Pi;
-#endif
-#ifdef NBMU
     PRECISION *Nbt;
-#endif
-#ifdef VMU
     PRECISION *nbt;
     PRECISION *nbx;
     PRECISION *nby;
     PRECISION *nbn;
-#endif
 } CONSERVED_VARIABLES;
 
 
@@ -148,9 +87,6 @@ typedef struct
     PRECISION *Pressure;
     PRECISION *Temperature;
     PRECISION *alphab;
-    PRECISION *dpdrhob;
-    PRECISION *dPdT;
-    PRECISION *Chib;
 } EQUATION_OF_STATE;
 
 // baryon diffusion coefficients
@@ -194,6 +130,7 @@ extern BARYON_DIFFUSION_COEFF *BaryDiffCoeff;
 /**************************************************************************************************************************************************/
 
 void setConservedVariables(double t, void * latticeParams);
+void zeroDisabledCurrents(int len);
 void setCurrentConservedVariables();
 
 /**************************************************************************************************************************************************/

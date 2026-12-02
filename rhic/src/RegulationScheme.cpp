@@ -31,15 +31,11 @@ const PRECISION rmax_n = 1.0;
 void regulateDissipativeCurrents(PRECISION t, const CONSERVED_VARIABLES * const __restrict__ currrentVars, const PRECISION * const __restrict__ e, const PRECISION * const __restrict__ p, const PRECISION * const __restrict__ rhob, const FLUID_VELOCITY * const __restrict__ u, int ncx, int ncy, int ncz) {
 
 #pragma omp parallel for collapse(3)
-#ifdef TILE
-#pragma unroll_and_jam
-#endif
     
     for(int k = 2; k < ncz-2; ++k) {
         for(int j = 2; j < ncy-2; ++j) {
             for(int i = 2; i < ncx-2; ++i) {
                 int s = columnMajorLinearIndex(i, j, k, ncx, ncy);
-#ifdef PIMUNU
                 PRECISION pitt = currrentVars->pitt[s];
                 PRECISION pitx = currrentVars->pitx[s];
                 PRECISION pity = currrentVars->pity[s];
@@ -50,34 +46,11 @@ void regulateDissipativeCurrents(PRECISION t, const CONSERVED_VARIABLES * const 
                 PRECISION piyy = currrentVars->piyy[s];
                 PRECISION piyn = currrentVars->piyn[s];
                 PRECISION pinn = currrentVars->pinn[s];
-#else
-                PRECISION pitt = 0;
-                PRECISION pitx = 0;
-                PRECISION pity = 0;
-                PRECISION pitn = 0;
-                PRECISION pixx = 0;
-                PRECISION pixy = 0;
-                PRECISION pixn = 0;
-                PRECISION piyy = 0;
-                PRECISION piyn = 0;
-                PRECISION pinn = 0;
-#endif
-#ifdef PI
                 PRECISION Pi = currrentVars->Pi[s];
-#else
-                PRECISION Pi = 0;
-#endif
-#ifdef VMU
                 PRECISION nbt = currrentVars->nbt[s];
                 PRECISION nbx = currrentVars->nbx[s];
                 PRECISION nby = currrentVars->nby[s];
                 PRECISION nbn = currrentVars->nbn[s];
-#else
-                PRECISION nbt = 0;
-                PRECISION nbx = 0;
-                PRECISION nby = 0;
-                PRECISION nbn = 0;
-#endif
                 
                 PRECISION ut = u->ut[s];
                 PRECISION ux = u->ux[s];
@@ -127,7 +100,6 @@ void regulateDissipativeCurrents(PRECISION t, const CONSERVED_VARIABLES * const 
                 // regulating dissipative components
                 //===================================================
                 
-#ifdef PIMUNU
                 currrentVars->pitt[s] *= facpi;
                 currrentVars->pitx[s] *= facpi;
                 currrentVars->pity[s] *= facpi;
@@ -138,16 +110,11 @@ void regulateDissipativeCurrents(PRECISION t, const CONSERVED_VARIABLES * const 
                 currrentVars->piyy[s] *= facpi;
                 currrentVars->piyn[s] *= facpi;
                 currrentVars->pinn[s] *= facpi;
-#endif
-#ifdef PI
                 currrentVars->Pi[s] *= facPi;
-#endif
-#ifdef VMU
                 currrentVars->nbt[s] *= facn;
                 currrentVars->nbx[s] *= facn;
                 currrentVars->nby[s] *= facn;
                 currrentVars->nbn[s] *= facn;
-#endif
             }
         }
     }
