@@ -62,12 +62,14 @@ The cases cover full DNMR with baryon diffusion (`bjorken`, `longitudinal`, `gla
 
 ## Validation tests
 
+Results and figures: [`docs/validation.md`](docs/validation.md).
+
 The tests of the user manual (Sec. 5) are set up as config directories in `tests/validation/`
 (`riemann`, `bjorken`, `gubser`, `longitudinal`, `music`); no source edits are needed.
 
 ```bash
 tests/validation/run.sh ./beshydro /tmp/val
-python3 tests/validation/validate.py /tmp/val            # add --plots DIR if matplotlib is installed
+python3 tests/validation/validate.py /tmp/val            # add --plots docs/validation to redraw the figures (needs matplotlib)
 ```
 
 `validate.py` needs only numpy. It compares with the exact Riemann solution, the Bjorken and

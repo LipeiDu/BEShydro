@@ -5,7 +5,8 @@
     python3 tests/validation/validate.py /tmp/val        # compare, print a summary
     python3 tests/validation/validate.py /tmp/val --json summary.json --plots plots/
 
-Only numpy is required. If matplotlib is installed, --plots writes comparison figures.
+Only numpy is required. If matplotlib is installed, --plots DIR writes the figures of
+docs/validation.md (see figures.py).
 
 References (ported from the Mathematica notebooks in tests/Plotting/):
   riemann  exact solution of the relativistic Sod problem for p = e/3, with a passive density
@@ -321,48 +322,6 @@ def longitudinal(run):
 TESTS = {"riemann": riemann, "bjorken": bjorken, "gubser": gubser, "music": music, "longitudinal": longitudinal}
 
 
-def plots(name, curves, outdir):
-    try:
-        import matplotlib
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
-    except ImportError:
-        print("matplotlib not available; skipping plots")
-        return
-    os.makedirs(outdir, exist_ok=True)
-    if name == "bjorken":
-        tau, num, ref = curves[0]
-        fig, axs = plt.subplots(1, 5, figsize=(20, 3.5))
-        for ax, k in zip(axs, num):
-            ax.plot(tau, ref[k], "k-", lw=3, alpha=0.3, label="reference")
-            ax.plot(tau, num[k], "r--", label="BEShydro")
-            ax.set_title(k); ax.set_xlabel("tau [fm]")
-        axs[0].legend()
-    elif name in ("riemann", "gubser"):
-        keys = list(curves[0][2].keys())
-        fig, axs = plt.subplots(1, len(keys), figsize=(4 * len(keys), 3.5))
-        for t, x, d in curves:
-            for ax, k in zip(axs, keys):
-                ax.plot(x, d[k][1], "-", lw=3, alpha=0.3)
-                ax.plot(x, d[k][0], "--", label=f"t={t:g}")
-                ax.set_title(k); ax.set_xlabel("x [fm]")
-        axs[0].legend()
-    elif name == "music":
-        fig, axs = plt.subplots(1, 2, figsize=(9, 3.5))
-        for t, d in curves:
-            for ax, k in zip(axs, ("e", "rhob")):
-                eta, num, ref = d[k]
-                ax.plot(eta, ref, "-", lw=3, alpha=0.3)
-                ax.plot(eta, num, "--", label=f"tau={t:g}")
-                ax.set_title(k); ax.set_xlabel("eta_s")
-        axs[0].legend()
-    else:
-        return
-    fig.tight_layout()
-    fig.savefig(os.path.join(outdir, f"{name}.png"), dpi=120)
-    plt.close(fig)
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("results", help="directory with one sub-directory per test (from run.sh)")
@@ -388,7 +347,12 @@ def main():
         for k, v in res.items():
             print(f"   {k:10s} " + "  ".join(f"{m} {x:.2e}" for m, x in v.items()) if isinstance(v, dict) else f"   {k:22s} {v:.2e}")
         if args.plots:
-            plots(name, curves, args.plots)
+            try:
+                import figures
+            except ImportError as exc:
+                print(f"   (no plots: {exc})")
+            else:
+                figures.make(name, run, curves, args.plots)
     if args.json:
         with open(args.json, "w") as f:
             json.dump(summary, f, indent=1)
