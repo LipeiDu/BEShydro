@@ -333,7 +333,9 @@ void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q
                 //**************************************************************************
                 // pass the updated value to external arries
                 //**************************************************************************
-                if (physics.baryonDiffusion && rhob[s]<=1.e-2){
+                // stabilization in dilute regions: use the baryon density just obtained
+                // (rhob[s] still holds the value of an earlier stage, zero at the first step)
+                if (physics.baryonDiffusion && _rhob<=1.e-2){
 
                     q->nbt[s] = 1.e-6;
                     q->nbn[s] = 1.e-6;

@@ -59,8 +59,10 @@ PRECISION baryonDiffusionCoefficientKinetic(PRECISION Cb, PRECISION T, PRECISION
     return Cb/T * rhob * (0.3333333 * HyCotangent - rhob*T/(e+p));
 }
 
-// kappa_B = cB n / mu_B, used to compare with MUSIC
+// test coefficients: kappa_B = cB n / mu_B to compare with MUSIC; with the massless
+// Boltzmann EOS (longitudinal-expansion test) kappa_B = 3/16
 PRECISION baryonDiffusionCoefficientTest(PRECISION Cb, PRECISION T, PRECISION rhob, PRECISION alphaB){
+    if (physics.eos == EOS_BOLTZMANN) return 3.0/16.0;
     return Cb * rhob / (alphaB * T);
 }
 

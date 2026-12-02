@@ -81,12 +81,8 @@ void loadPhysicsOptions(config_t *cfg, const char *configDirectory)
 		fprintf(stderr, "baryonDiffusion = 1 requires baryon = 1.\n");
 		exit(-1);
 	}
-	if (physics.baryonDiffusion && !eosHasBaryon(physics.eos)) {
-		fprintf(stderr, "baryonDiffusion = 1 requires an equation of state with baryon density (neos, conformal-baryon or boltzmann), got %s.\n", eosName);
-		exit(-1);
-	}
 	if (physics.baryon && !eosHasBaryon(physics.eos))
-		printf("Note: EOS %s has no baryon density; the net baryon density is evolved as a passive density.\n", eosName);
+		printf("Note: EOS %s has no baryon density; N^mu (and n^mu) are evolved without feeding back on the pressure (mu_B = 0).\n", eosName);
 
 	physics.dissipative = physics.shear || physics.bulk || physics.baryonDiffusion;
 	physics.dynamicalSources = false;
