@@ -13,7 +13,8 @@
 
 PhysicsOptions physics;
 
-static const char *eosNames[] = {"neos", "conformal-baryon", "wb", "conformal"};
+static const char *eosNames[] = {"neos", "conformal-baryon", "wb", "conformal", "boltzmann"};
+static const int numEOS = 5;
 
 const char * equationOfStateName(int eos)
 {
@@ -22,7 +23,7 @@ const char * equationOfStateName(int eos)
 
 static bool eosHasBaryon(int eos)
 {
-	return eos == EOS_NEOS || eos == EOS_CONFORMAL_BARYON;
+	return eos == EOS_NEOS || eos == EOS_CONFORMAL_BARYON || eos == EOS_BOLTZMANN;
 }
 
 static void addOutputVariable(const char *name)
@@ -69,10 +70,10 @@ void loadPhysicsOptions(config_t *cfg, const char *configDirectory)
 	const char *eosName = "neos";
 	config_lookup_string(cfg, "equationOfState", &eosName);
 	physics.eos = -1;
-	for (int i = 0; i < 4; ++i)
+	for (int i = 0; i < numEOS; ++i)
 		if (strcmp(eosName, eosNames[i]) == 0) physics.eos = i;
 	if (physics.eos < 0) {
-		fprintf(stderr, "Unknown equationOfState \"%s\" (expected neos, conformal-baryon, wb or conformal).\n", eosName);
+		fprintf(stderr, "Unknown equationOfState \"%s\" (expected neos, conformal-baryon, wb, conformal or boltzmann).\n", eosName);
 		exit(-1);
 	}
 
@@ -80,13 +81,41 @@ void loadPhysicsOptions(config_t *cfg, const char *configDirectory)
 		fprintf(stderr, "baryonDiffusion = 1 requires baryon = 1.\n");
 		exit(-1);
 	}
-	if (physics.baryon && !eosHasBaryon(physics.eos)) {
-		fprintf(stderr, "baryon = 1 requires an equation of state with baryon density (neos or conformal-baryon), got %s.\n", eosName);
+	if (physics.baryonDiffusion && !eosHasBaryon(physics.eos)) {
+		fprintf(stderr, "baryonDiffusion = 1 requires an equation of state with baryon density (neos, conformal-baryon or boltzmann), got %s.\n", eosName);
 		exit(-1);
 	}
+	if (physics.baryon && !eosHasBaryon(physics.eos))
+		printf("Note: EOS %s has no baryon density; the net baryon density is evolved as a passive density.\n", eosName);
 
 	physics.dissipative = physics.shear || physics.bulk || physics.baryonDiffusion;
 	physics.dynamicalSources = false;
+
+	const char *coordinates = "milne";
+	config_lookup_string(cfg, "coordinates", &coordinates);
+	if (strcmp(coordinates, "milne") == 0) physics.cartesian = false;
+	else if (strcmp(coordinates, "cartesian") == 0) physics.cartesian = true;
+	else {
+		fprintf(stderr, "Unknown coordinates \"%s\" (expected milne or cartesian).\n", coordinates);
+		exit(-1);
+	}
+	if (physics.cartesian && physics.dissipative) {
+		fprintf(stderr, "coordinates = \"cartesian\" is only supported for ideal fluids (shear = bulk = baryonDiffusion = 0).\n");
+		exit(-1);
+	}
+
+	getDoubleProperty(cfg, "fluxLimiterTheta", &physics.fluxLimiterTheta, 1.8);
+	physics.regulation = readBool(cfg, "regulation", true);
+
+	getDoubleProperty(cfg, "delta_pipi", &physics.delta_pipi, 0.0);
+	getDoubleProperty(cfg, "tau_pipi", &physics.tau_pipi, 0.0);
+	getDoubleProperty(cfg, "delta_PiPi", &physics.delta_PiPi, 0.666667);
+	getDoubleProperty(cfg, "lambda_piPi", &physics.lambda_piPi, 1.2);
+	getDoubleProperty(cfg, "tau_piw", &physics.tau_piw, 0.0);
+	getDoubleProperty(cfg, "delta_nn", &physics.delta_nn, 1.0);
+	getDoubleProperty(cfg, "lambda_nn", &physics.lambda_nn, 0.0);
+	getDoubleProperty(cfg, "tau_nw", &physics.tau_nw, 0.0);
+	getIntegerProperty(cfg, "baryonRelaxationTimeType", &physics.baryonRelaxationTimeType, 0);
 
 	getIntegerProperty(cfg, "outputEveryNSteps", &physics.outputEveryNSteps, 100);
 	getIntegerProperty(cfg, "freezeoutEveryNSteps", &physics.freezeoutEveryNSteps, 10);
@@ -106,6 +135,7 @@ void loadPhysicsOptions(config_t *cfg, const char *configDirectory)
 		setDefaultOutputVariables();
 	}
 
-	printf("Physics: shear=%d bulk=%d baryon=%d baryonDiffusion=%d, EOS=%s\n",
-	       physics.shear, physics.bulk, physics.baryon, physics.baryonDiffusion, equationOfStateName(physics.eos));
+	printf("Physics: shear=%d bulk=%d baryon=%d baryonDiffusion=%d, EOS=%s, coordinates=%s\n",
+	       physics.shear, physics.bulk, physics.baryon, physics.baryonDiffusion, equationOfStateName(physics.eos),
+	       physics.cartesian ? "cartesian" : "milne");
 }

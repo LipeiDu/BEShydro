@@ -15,7 +15,7 @@
 
 
 /**************************************************************************************************************************************************/
-/* bulk viscosity as a function of temperature
+// bulk viscosity as a function of temperature
 /**************************************************************************************************************************************************/
 
 // G. Denicol et. al. PRC80 (2009) 064901. parameters for the analytic parameterization of the bulk viscosity \zeta/S
@@ -44,7 +44,7 @@ PRECISION bulkViscosityToEntropyDensity(PRECISION T) {
 }
 
 /**************************************************************************************************************************************************/
-/* baryon diffusion coefficient of the medium from kinetic theory
+// baryon diffusion coefficient of the medium from kinetic theory
 /**************************************************************************************************************************************************/
 
 // G. S. Denicol, C. Gale, S. Jeon, A. Monnai, B. Schenke, and C. Shen, (2018), arXiv:1804.10557 [nucl-th].
@@ -59,6 +59,11 @@ PRECISION baryonDiffusionCoefficientKinetic(PRECISION Cb, PRECISION T, PRECISION
     return Cb/T * rhob * (0.3333333 * HyCotangent - rhob*T/(e+p));
 }
 
+// kappa_B = cB n / mu_B, used to compare with MUSIC
+PRECISION baryonDiffusionCoefficientTest(PRECISION Cb, PRECISION T, PRECISION rhob, PRECISION alphaB){
+    return Cb * rhob / (alphaB * T);
+}
+
 // D. T. Son and A. O. Starinets, JHEP 03, 052 (2006).
 PRECISION baryonDiffusionCoefficientAdscft(PRECISION T, PRECISION rhob, PRECISION alphaB, PRECISION e, PRECISION p, PRECISION seq){
     PRECISION fac = rhob*T/(e+p);
@@ -70,7 +75,7 @@ PRECISION baryonDiffusionCoefficientAdscft(PRECISION T, PRECISION rhob, PRECISIO
 
 
 /**************************************************************************************************************************************************/
-/* Baryon diffusion coefficients
+// Baryon diffusion coefficients
 /**************************************************************************************************************************************************/
 
 // Baryon diffusion table from PRL 115 (2015) 202301

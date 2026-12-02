@@ -23,7 +23,7 @@
 using namespace std;
 
 /**************************************************************************************************************************************************/
-/* Initialize the dynamical source terms
+// Initialize the dynamical source terms
 /**************************************************************************************************************************************************/
 
 void readInSource(int n, void * latticeParams, void * initCondParams, void * hydroParams, const char *rootDirectory)
@@ -38,7 +38,7 @@ void readInSource(int n, void * latticeParams, void * initCondParams, void * hyd
 
     FILE *sourcefile;
     char fname[255];
-    sprintf(fname, "%s/%s%d.dat", rootDirectory, "input/dynamical-source/Sources",n);
+    snprintf(fname, sizeof(fname), "%s/%s%d.dat", rootDirectory, "input/dynamical-source/Sources",n);
     sourcefile = fopen(fname, "r");
     
     double x, y, z;
@@ -65,7 +65,7 @@ void readInSource(int n, void * latticeParams, void * initCondParams, void * hyd
 }
 
 /**************************************************************************************************************************************************/
-/* When dynamical source ends, zero it
+// When dynamical source ends, zero it
 /**************************************************************************************************************************************************/
 
 void zeroSource(void * latticeParams, void * initCondParams)

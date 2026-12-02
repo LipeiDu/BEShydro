@@ -33,6 +33,8 @@ struct InitialConditionParameters
     
     double energyCutOff;
     double baryonCutOff;
+
+    double initialBaryonDiffusionEta; // initial n^eta (used by the Bjorken test), default 0
 };
 
 void loadInitialConditionParameters(config_t *cfg, const char* configDirectory, void * params);

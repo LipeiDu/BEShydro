@@ -33,7 +33,7 @@
 
 
 /**************************************************************************************************************************************************/
-/* write the quantities listed in physics.outputVariables
+// write the quantities listed in physics.outputVariables
 /**************************************************************************************************************************************************/
 static const PRECISION * outputArray(const char *name)
 {
@@ -69,7 +69,7 @@ void outputDynamicalQuantities(double t, const char *outputDir, void * latticePa
 }
 
 /**************************************************************************************************************************************************/
-/* the main structure of the hydrodynamic code
+// the main structure of the hydrodynamic code
 /**************************************************************************************************************************************************/
 void run(void * latticeParams, void * initCondParams, void * hydroParams, const char *rootDirectory, const char *outputDir)
 {

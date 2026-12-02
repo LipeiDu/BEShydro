@@ -91,6 +91,10 @@ int main(int argc, char **argv) {
 	loadPhysicsOptions(&physicsConfig, cli.configDirectory);
 	config_destroy(&physicsConfig);
 	physics.dynamicalSources = (initCondParams.initialConditionType == 13);
+	if (physics.cartesian && latticeParams.numLatticePointsRapidity > 1) {
+		fprintf(stderr, "coordinates = \"cartesian\" requires numLatticePointsRapidity = 1.\n");
+		return 1;
+	}
 
     //=========================================
 	// Run hydro

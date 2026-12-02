@@ -20,7 +20,7 @@ double latticeSpacingProperTime;
 void loadLatticeParameters(config_t *cfg, const char* configDirectory, void * params) {
 	// Read the file
 	char fname[255];
-	sprintf(fname, "%s/%s", configDirectory, "lattice.properties");
+	snprintf(fname, sizeof(fname), "%s/%s", configDirectory, "lattice.properties");
 	if (!config_read_file(cfg, fname)) {
 		fprintf(stderr, "No configuration file  %s found for lattice parameters - %s.\n", fname, config_error_text(cfg));
 		fprintf(stderr, "Using default lattice configuration parameters.\n");

@@ -16,7 +16,7 @@
 void output(const PRECISION * const var, double t, const char *pathToOutDir, const char *name, void * latticeParams) {
 	FILE *fp;
 	char fname[255];
-	sprintf(fname, "%s/%s_%.3f.dat", pathToOutDir, name, t);
+	snprintf(fname, sizeof(fname), "%s/%s_%.3f.dat", pathToOutDir, name, t);
 	fp=fopen(fname, "w");
 
 	struct LatticeParameters * lattice = (struct LatticeParameters *) latticeParams;
@@ -50,7 +50,7 @@ void output(const PRECISION * const var, double t, const char *pathToOutDir, con
 void outputPhaseDiagram(const PRECISION * const var1, const PRECISION * const var2, double t, const char *pathToOutDir, const char *name, void * latticeParams){
     FILE *fp;
     char fname[255];
-    sprintf(fname, "%s/%s_%.3f.dat", pathToOutDir, name, t);
+    snprintf(fname, sizeof(fname), "%s/%s_%.3f.dat", pathToOutDir, name, t);
     fp=fopen(fname, "w");
     
     struct LatticeParameters * lattice = (struct LatticeParameters *) latticeParams;

@@ -18,7 +18,7 @@
 #define MAX_ITERS 1000
 
 /**************************************************************************************************************************************************/
-/* calculate v, u^tau or energy density, Newton method
+// calculate v, u^tau or energy density, Newton method
 /**************************************************************************************************************************************************/
 
 // designed for the case without baryon evolution
@@ -120,7 +120,7 @@ PRECISION utauFromConservedVariables(PRECISION M0, PRECISION Ms, PRECISION Pi, P
 }
 
 /**************************************************************************************************************************************************/
-/* calculate primary variables u^\mu, e, rhob and pressure etc., from T^\tau^mu N^\tau and dissipative components
+// calculate primary variables u^\mu, e, rhob and pressure etc., from T^\tau^mu N^\tau and dissipative components
 /**************************************************************************************************************************************************/
 
 void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, PRECISION ePrev, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, PRECISION utPrev, PRECISION * const __restrict__ ut, PRECISION * const __restrict__ ux, PRECISION * const __restrict__ uy, PRECISION * const __restrict__ un, PRECISION rhobPrev, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ T, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ seq) {
@@ -249,18 +249,6 @@ void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, P
         exit (EXIT_FAILURE);
     }
     
-//     //what should we do when solution for flow velocity is too large?
-// 	//MUSIC has revert_grid in this case...
-// 	if ( *ut > 1.0e2 )
-// 	{
-// 		printf("\n found ut = %f in getInferredVariables\n", *ut);
-// 		printf("M0 = %.9f , e = %.9f, p = %.9f, Pi = %.9f\n", M0, *e, *p, Pi);
-// 		printf("***REGULATING FLOW VELOCITY FOR THIS CELL! (ut -> 1.0, ui -> 0.0)*** \n");
-// 		*ut = 1.0;
-// 		*ux = 0.0;
-// 		*uy = 0.0;
-// 		*un = 0.0;
-// 	}
     
     // code stablization
       if (*rhob<=1.e-4){
@@ -284,7 +272,7 @@ void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, P
 
 
 /**************************************************************************************************************************************************/
-/* kernel for setting primary variables
+// kernel for setting primary variables
 /**************************************************************************************************************************************************/
 
 void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, const FLUID_VELOCITY * const __restrict__ uPrev, FLUID_VELOCITY * const __restrict__ u, PRECISION t, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq) {
@@ -370,7 +358,7 @@ void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q
 
 
 /**************************************************************************************************************************************************/
-/* Components of T^{\mu\nu} and Nb^{\mu} in (\tau,x,y,\eta_s)-coordinates
+// Components of T^{\mu\nu} and Nb^{\mu} in (\tau,x,y,\eta_s)-coordinates
 /**************************************************************************************************************************************************/
 
 PRECISION Ttt(PRECISION e, PRECISION p, PRECISION ut, PRECISION pitt) {
@@ -389,25 +377,6 @@ PRECISION Ttn(PRECISION e, PRECISION p, PRECISION ut, PRECISION un, PRECISION pi
 	return (e+p)*ut*un+pitn;
 }
  
-PRECISION Txx(PRECISION e, PRECISION p, PRECISION ux, PRECISION pixx) {
-	return (e+p)*ux*ux+p+pixx;
-}
-
-PRECISION Txy(PRECISION e, PRECISION p, PRECISION ux, PRECISION uy, PRECISION pixy) {
-	return (e+p)*ux*uy+pixy;
-}
-
-PRECISION Txn(PRECISION e, PRECISION p, PRECISION ux, PRECISION un, PRECISION pixn) {
-	return (e+p)*ux*un+pixn;
-}
-
-PRECISION Tyy(PRECISION e, PRECISION p, PRECISION uy, PRECISION piyy) {
-	return (e+p)*uy*uy+p+piyy;
-}
-
-PRECISION Tyn(PRECISION e, PRECISION p, PRECISION uy, PRECISION un, PRECISION piyn) {
-	return (e+p)*uy*un+piyn;
-}
  
 PRECISION Tnn(PRECISION e, PRECISION p, PRECISION un, PRECISION pinn, PRECISION t) {
 	return (e+p)*un*un+p/t/t+pinn;

@@ -16,6 +16,7 @@ double initialBaryonDensity;
 double initialEnergyDensity;
 double energyCutOff;
 double baryonCutOff;
+double initialBaryonDiffusionEta;
 
 double scatteringCrossSectionNN;
 double impactParameter;
@@ -34,7 +35,7 @@ double bNorm;
 void loadInitialConditionParameters(config_t *cfg, const char* configDirectory, void * params) {
 
 	char fname[255];
-	sprintf(fname, "%s/%s", configDirectory, "ic.properties");
+	snprintf(fname, sizeof(fname), "%s/%s", configDirectory, "ic.properties");
 	if (!config_read_file(cfg, fname)) {
 		fprintf(stderr, "No configuration file  %s found for initial condition parameters - %s.\n", fname, config_error_text(cfg));
 		fprintf(stderr, "Using default initial condition configuration parameters.\n");
@@ -60,6 +61,7 @@ void loadInitialConditionParameters(config_t *cfg, const char* configDirectory, 
     
     getDoubleProperty(cfg, "energyCutOff", &energyCutOff, 0.2);
 	getDoubleProperty(cfg, "baryonCutOff", &baryonCutOff, 0.1);
+	getDoubleProperty(cfg, "initialBaryonDiffusionEta", &initialBaryonDiffusionEta, 0.0);
 
 	struct InitialConditionParameters * initCond = (struct InitialConditionParameters *) params;
 	initCond->initialConditionType = initialConditionType;
@@ -79,4 +81,5 @@ void loadInitialConditionParameters(config_t *cfg, const char* configDirectory, 
     initCond->bNorm = bNorm;
     initCond->energyCutOff = energyCutOff;
     initCond->baryonCutOff = baryonCutOff;
+    initCond->initialBaryonDiffusionEta = initialBaryonDiffusionEta;
 }

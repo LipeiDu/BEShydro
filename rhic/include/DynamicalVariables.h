@@ -8,7 +8,7 @@
 #define DYNAMICALVARIABLES_H_
 
 /**************************************************************************************************************************************************/
-/* components: energy-momentun tensor, shear stress, bulk pressure, net baryon current, baryon diffusion current
+// components: energy-momentun tensor, shear stress, bulk pressure, net baryon current, baryon diffusion current
 /**************************************************************************************************************************************************/
 
 /*********************************************************/
@@ -40,7 +40,7 @@
 
 
 /**************************************************************************************************************************************************/
-/* conserved variables: energy momentum tensor, shear and bulk pressures, net baryon current, baryon diffusion current
+// conserved variables: energy momentum tensor, shear and bulk pressures, net baryon current, baryon diffusion current
 /**************************************************************************************************************************************************/
 
 typedef struct
@@ -69,7 +69,7 @@ typedef struct
 
 
 /**************************************************************************************************************************************************/
-/* flow velocity, Equation of State table, dynamical source terms
+// flow velocity, Equation of State table, dynamical source terms
 /**************************************************************************************************************************************************/
 
 // flow velocity
@@ -108,7 +108,7 @@ typedef struct
 
 
 /**************************************************************************************************************************************************/
-/* instances
+// instances
 /**************************************************************************************************************************************************/
 
 extern CONSERVED_VARIABLES *q,*Q,*qS;
@@ -126,7 +126,7 @@ extern EQUATION_OF_STATE *EOState;
 extern BARYON_DIFFUSION_COEFF *BaryDiffCoeff;
 
 /**************************************************************************************************************************************************/
-/* initialization and update energy momentum tensor, net baryon current
+// initialization and update energy momentum tensor, net baryon current
 /**************************************************************************************************************************************************/
 
 void setConservedVariables(double t, void * latticeParams);
@@ -134,14 +134,14 @@ void zeroDisabledCurrents(int len);
 void setCurrentConservedVariables();
 
 /**************************************************************************************************************************************************/
-/* update values for the "previous step
+// update values for the "previous step
 /**************************************************************************************************************************************************/
 
 void swapFluidVelocity(FLUID_VELOCITY **arr1, FLUID_VELOCITY **arr2) ;
 void swapPrimaryVariables(PRECISION **arr1, PRECISION **arr2);
 
 /**************************************************************************************************************************************************/
-/* Ghost cells
+// Ghost cells
 /**************************************************************************************************************************************************/
 
 void setGhostCells(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq);
@@ -153,7 +153,7 @@ void setGhostCellsKernelJ(CONSERVED_VARIABLES * const __restrict__ q, PRECISION 
 void setGhostCellsKernelK(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq);
 
 /**************************************************************************************************************************************************/
-/* column index and memory
+// column index and memory
 /**************************************************************************************************************************************************/
 
 int columnMajorLinearIndex(int i, int j, int k, int nx, int ny);

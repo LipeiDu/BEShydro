@@ -11,10 +11,10 @@
 #include "../include/SourceTerms.h"
 #include "../include/PrimaryVariables.h"
 #include "../include/DynamicalVariables.h"
+#include "../include/SemiDiscreteKurganovTadmorScheme.h"
 #include "../include/FullyDiscreteKurganovTadmorScheme.h" // for const params
 #include "../include/EquationOfState.h" // for bulk terms
 #include "../include/DynamicalSources.h"
-#include "../include/FluxLimiter.h"
 #include "../include/TransportCoefficients.h"
 #include "../include/HydroParameters.h"
 #include "../include/Physics.h"
@@ -26,10 +26,10 @@
 #define HBARC 0.197326938
 
 /**************************************************************************************************************************************************/
-/* calculate source terms for dissipative compnents, e.g. shear, bulk and baryon diffusion etc.
+// calculate source terms for dissipative compnents, e.g. shear, bulk and baryon diffusion etc.
 /**************************************************************************************************************************************************/
 
-void setDissipativeSourceTerms(PRECISION * const __restrict__ pimunuRHS, PRECISION * const __restrict__  piRHS, PRECISION * const __restrict__ nbmuRHS, PRECISION nbt, PRECISION nbx, PRECISION nby, PRECISION nbn, PRECISION rhob, PRECISION Nablat_rhob, PRECISION Nablax_rhob, PRECISION Nablay_rhob, PRECISION Nablan_rhob, PRECISION alphaB, PRECISION Nablat_alphaB, PRECISION Nablax_alphaB, PRECISION Nablay_alphaB, PRECISION Nablan_alphaB, PRECISION T, PRECISION Nablat_T, PRECISION Nablax_T, PRECISION Nablay_T, PRECISION Nablan_T, PRECISION seq, PRECISION t, PRECISION e, PRECISION p, PRECISION ut, PRECISION ux, PRECISION uy, PRECISION un, PRECISION utp, PRECISION uxp, PRECISION uyp, PRECISION unp, PRECISION pitt, PRECISION pitx, PRECISION pity, PRECISION pitn, PRECISION pixx, PRECISION pixy, PRECISION pixn, PRECISION piyy, PRECISION piyn, PRECISION pinn, PRECISION Pi, PRECISION dxut, PRECISION dyut, PRECISION dnut, PRECISION dxux, PRECISION dyux, PRECISION dnux, PRECISION dxuy, PRECISION dyuy, PRECISION dnuy, PRECISION dxun, PRECISION dyun, PRECISION dnun, PRECISION dkvk, PRECISION d_dt, void * hydroParams)
+void setDissipativeSourceTerms(PRECISION * const __restrict__ pimunuRHS, PRECISION * const __restrict__  piRHS, PRECISION * const __restrict__ nbmuRHS, PRECISION nbt, PRECISION nbx, PRECISION nby, PRECISION nbn, PRECISION rhob, PRECISION alphaB, PRECISION Nablat_alphaB, PRECISION Nablax_alphaB, PRECISION Nablay_alphaB, PRECISION Nablan_alphaB, PRECISION T, PRECISION seq, PRECISION t, PRECISION e, PRECISION p, PRECISION ut, PRECISION ux, PRECISION uy, PRECISION un, PRECISION utp, PRECISION uxp, PRECISION uyp, PRECISION unp, PRECISION pitt, PRECISION pitx, PRECISION pity, PRECISION pitn, PRECISION pixx, PRECISION pixy, PRECISION pixn, PRECISION piyy, PRECISION piyn, PRECISION pinn, PRECISION Pi, PRECISION dxut, PRECISION dyut, PRECISION dnut, PRECISION dxux, PRECISION dyux, PRECISION dnux, PRECISION dxuy, PRECISION dyuy, PRECISION dnuy, PRECISION dxun, PRECISION dyun, PRECISION dnun, PRECISION dkvk, PRECISION d_dt, void * hydroParams)
 {
     
     struct HydroParameters * hydro = (struct HydroParameters *) hydroParams;
@@ -40,9 +40,19 @@ void setDissipativeSourceTerms(PRECISION * const __restrict__ pimunuRHS, PRECISI
     // baryon diffusion
     PRECISION Cb = (PRECISION)(hydro->cB);
     int kappaType = hydro->kappaType;
+
+    // second-order transport coefficients
+    const PRECISION delta_pipi = physics.delta_pipi;
+    const PRECISION tau_pipi = physics.tau_pipi;
+    const PRECISION delta_PiPi = physics.delta_PiPi;
+    const PRECISION lambda_piPi = physics.lambda_piPi;
+    const PRECISION tau_piw = physics.tau_piw;
+    const PRECISION delta_nn = physics.delta_nn;
+    const PRECISION lambda_nn = physics.lambda_nn;
+    const PRECISION tau_nw = physics.tau_nw;
     
     /*******************************************************************************/
-    /* Sec. I basic elements
+    // Sec. I basic elements
     /*******************************************************************************/
     
     PRECISION t2 = t * t;
@@ -66,7 +76,7 @@ void setDissipativeSourceTerms(PRECISION * const __restrict__ pimunuRHS, PRECISI
     PRECISION tauPiInv = 15*a2*T/zetabar;
     
     // baryon diffusion
-    PRECISION tau_n = Cb/T;//9.0/4.0/rhob;//
+    PRECISION tau_n = (physics.baryonRelaxationTimeType == 1) ? 9.0/4.0/rhob : Cb/T;
     PRECISION taunInv = 1/(tau_n+1.e-15);
     PRECISION kappaB = 0.0;
     
@@ -86,8 +96,16 @@ void setDissipativeSourceTerms(PRECISION * const __restrict__ pimunuRHS, PRECISI
             kappaB = baryonDiffusionCoefficientAdscft(T, rhob, alphaB, e, p, seq);
             break;
         }
+        case 3: { // no Navier-Stokes driving force for baryon diffusion
+            kappaB = 0.0;
+            break;
+        }
+        case 4: { // kappa_B = cB n / mu_B, to compare with MUSIC
+            kappaB = baryonDiffusionCoefficientTest(Cb, T, rhob, alphaB);
+            break;
+        }
         default: {
-            fprintf(stderr, "Unknown kappaType %d (expected 0, 1 or 2)\n", kappaType);
+            fprintf(stderr, "Unknown kappaType %d (expected 0-4)\n", kappaType);
             exit(-1);
         }
     }
@@ -164,7 +182,7 @@ void setDissipativeSourceTerms(PRECISION * const __restrict__ pimunuRHS, PRECISI
     PRECISION ps  = pitt*stt-2*pitx*stx-2*pity*sty+pixx*sxx+2*pixy*sxy+piyy*syy - 2*pitn*stn*t2+2*pixn*sxn*t2+2*piyn*syn*t2+pinn*snn*t2*t2;
 
     /*******************************************************************************/
-    /* Sec. II source terms on RHS
+    // Sec. II source terms on RHS
     /*******************************************************************************/
     
 	//*********************************************************\
@@ -314,7 +332,7 @@ void setDissipativeSourceTerms(PRECISION * const __restrict__ pimunuRHS, PRECISI
     
     
     /*******************************************************************************/
-    /* Sec. III load the sources
+    // Sec. III load the sources
     /*******************************************************************************/
     
 	//*********************************************************\
@@ -339,7 +357,7 @@ void setDissipativeSourceTerms(PRECISION * const __restrict__ pimunuRHS, PRECISI
 
 
 /**************************************************************************************************************************************************/
-/* calculate source terms for T^tau^mu and N^tau, only include source terms directly dependent on x gradient of shear, bulk and baryon diffusion
+// calculate source terms for T^tau^mu and N^tau, only include source terms directly dependent on x gradient of shear, bulk and baryon diffusion
 /**************************************************************************************************************************************************/
 
 void loadSourceTermsX(const PRECISION * const __restrict__ I, PRECISION * const __restrict__ S, const FLUID_VELOCITY * const __restrict__ u, int s,
@@ -388,7 +406,7 @@ PRECISION d_dx
 
 
 /**************************************************************************************************************************************************/
-/* calculate source terms for T^tau^mu and N^tau, only include source terms directly dependent on y gradient of shear, bulk and baryon diffusion
+// calculate source terms for T^tau^mu and N^tau, only include source terms directly dependent on y gradient of shear, bulk and baryon diffusion
 /**************************************************************************************************************************************************/
 
 void loadSourceTermsY(const PRECISION * const __restrict__ J, PRECISION * const __restrict__ S, const FLUID_VELOCITY * const __restrict__ u, int s,
@@ -438,7 +456,7 @@ PRECISION d_dy
 
 
 /**************************************************************************************************************************************************/
-/* calculate source terms for T^tau^mu and N^tau, only include source terms directly dependent on eta_s gradient of shear, bulk and baryon diffusion
+// calculate source terms for T^tau^mu and N^tau, only include source terms directly dependent on eta_s gradient of shear, bulk and baryon diffusion
 /**************************************************************************************************************************************************/
 
 void loadSourceTermsZ(const PRECISION * const __restrict__ K, PRECISION * const __restrict__ S, const FLUID_VELOCITY * const __restrict__ u, int s, PRECISION t,
@@ -488,10 +506,10 @@ PRECISION d_dz
 
 
 /**************************************************************************************************************************************************/
-/* load source terms for all components, but exclude source terms directly dependent of gradients of shear, bulk and baryon diffusion
+// load source terms for all components, but exclude source terms directly dependent of gradients of shear, bulk and baryon diffusion
 /**************************************************************************************************************************************************/
 
-void loadSourceTerms2(const PRECISION * const __restrict__ Q, PRECISION * const __restrict__ S, const FLUID_VELOCITY * const __restrict__ u, PRECISION utp, PRECISION uxp, PRECISION uyp, PRECISION unp, PRECISION t, const PRECISION * const __restrict__ evec, const PRECISION * const __restrict__ pvec, int s, int d_ncx, int d_ncy, int d_ncz, PRECISION d_dt, PRECISION d_dx, PRECISION d_dy, PRECISION d_dz, const DYNAMICAL_SOURCES * const __restrict__ Source, const PRECISION * const __restrict__ rhobvec, PRECISION rhobp, const PRECISION * const __restrict__ alphaBvec, PRECISION alphaBp, const PRECISION * const __restrict__ Tvec, PRECISION Tp, PRECISION seq, void * hydroParams)
+void loadSourceTerms2(const PRECISION * const __restrict__ Q, PRECISION * const __restrict__ S, const FLUID_VELOCITY * const __restrict__ u, PRECISION utp, PRECISION uxp, PRECISION uyp, PRECISION unp, PRECISION t, const PRECISION * const __restrict__ evec, const PRECISION * const __restrict__ pvec, int s, int d_ncx, int d_ncy, int d_ncz, PRECISION d_dt, PRECISION d_dx, PRECISION d_dy, PRECISION d_dz, const DYNAMICAL_SOURCES * const __restrict__ Source, const PRECISION * const __restrict__ rhobvec, const PRECISION * const __restrict__ alphaBvec, PRECISION alphaBp, const PRECISION * const __restrict__ Tvec, PRECISION seq, void * hydroParams)
 {
 	//=========================================================
 	// conserved variables
@@ -573,38 +591,12 @@ void loadSourceTerms2(const PRECISION * const __restrict__ Q, PRECISION * const 
     PRECISION rhobs = rhobvec[s];
     PRECISION alphaBs  = alphaBvec[s];
     
-    // derivatives of rhob
-    PRECISION dtrhob = (rhobs - rhobp) / d_dt;
-    PRECISION dxrhob = (*(rhobvec + s + 1) - *(rhobvec + s - 1)) * facX;
-    PRECISION dyrhob = (*(rhobvec + s + d_ncx) - *(rhobvec + s - d_ncx)) * facY;
-    PRECISION dnrhob = (*(rhobvec + s + stride) - *(rhobvec + s - stride)) * facZ;
-    
-    // derivatives of T
-    PRECISION dtT = (Ts - Tp) / d_dt;
-    PRECISION dxT = (*(Tvec + s + 1) - *(Tvec + s - 1)) * facX;
-    PRECISION dyT = (*(Tvec + s + d_ncx) - *(Tvec + s - d_ncx)) * facY;
-    PRECISION dnT = (*(Tvec + s + stride) - *(Tvec + s - stride)) * facZ;
-    
     // derivatives of muB/T
     PRECISION dtalphaB = (alphaBs - alphaBp) / d_dt;
     PRECISION dxalphaB = (*(alphaBvec + s + 1) - *(alphaBvec + s - 1)) * facX;
     PRECISION dyalphaB = (*(alphaBvec + s + d_ncx) - *(alphaBvec + s - d_ncx)) * facY;
     PRECISION dnalphaB = (*(alphaBvec + s + stride) - *(alphaBvec + s - stride)) * facZ;
 
-    
-    // gradient of rhob
-    PRECISION ukdk_rhob = ut * dtrhob + ux * dxrhob + uy * dyrhob + un * dnrhob;
-    PRECISION Nablat_rhob =  dtrhob - ut * ukdk_rhob;
-    PRECISION Nablax_rhob = -dxrhob - ux * ukdk_rhob;
-    PRECISION Nablay_rhob = -dyrhob - uy * ukdk_rhob;
-    PRECISION Nablan_rhob = -1/pow(t,2)*dnrhob - un * ukdk_rhob;
-    
-    // gradient of T
-    PRECISION ukdk_T = ut * dtT + ux * dxT + uy * dyT + un * dnT;
-    PRECISION Nablat_T =  dtT - ut * ukdk_T;
-    PRECISION Nablax_T = -dxT - ux * ukdk_T;
-    PRECISION Nablay_T = -dyT - uy * ukdk_T;
-    PRECISION Nablan_T = -1/pow(t,2)*dnT - un * ukdk_T;
     
     // gradient of muB/T
     PRECISION ukdk_alphaB = ut * dtalphaB + ux * dxalphaB + uy * dyalphaB + un * dnalphaB;
@@ -638,6 +630,12 @@ void loadSourceTerms2(const PRECISION * const __restrict__ Q, PRECISION * const 
     S[2] = - tty/t -dyp + dkvk*pity;
     S[3] = - 3*ttn/t -dnp/pow(t,2) + dkvk*pitn;
     }
+    if (physics.cartesian) { // no Christoffel symbols (ideal fluid, single cell in the third direction)
+	S[0] = + dkvk*(pitt-p-Pi) - vx*dxp - vy*dyp - vn*dnp;
+	S[1] = - dxp + dkvk*pitx;
+	S[2] = - dyp + dkvk*pity;
+	S[3] = - dnp + dkvk*pitn;
+    }
 
     //=========================================================
     // N^{\mu} source terms
@@ -646,6 +644,8 @@ void loadSourceTerms2(const PRECISION * const __restrict__ Q, PRECISION * const 
         S[NUMBER_CONSERVED_VARIABLES] = Source->sourceb[s] - Nbt/t + dkvk*nbt;
     else
         S[NUMBER_CONSERVED_VARIABLES] = - Nbt/t + dkvk*nbt;
+    if (physics.cartesian)
+        S[NUMBER_CONSERVED_VARIABLES] = + dkvk*nbt;
 
 	//=========================================================
 	// Dissipative components source terms
@@ -655,7 +655,7 @@ void loadSourceTerms2(const PRECISION * const __restrict__ Q, PRECISION * const 
     PRECISION piRHS;
     PRECISION nbmuRHS[NUMBER_PROPAGATED_VMU_COMPONENTS];
     
-	setDissipativeSourceTerms(pimunuRHS, &piRHS, nbmuRHS, nbt, nbx, nby, nbn, rhobs, Nablat_rhob, Nablax_rhob, Nablay_rhob, Nablan_rhob, alphaBs, Nablat_alphaB, Nablax_alphaB, Nablay_alphaB, Nablan_alphaB, Ts, Nablat_T, Nablax_T, Nablay_T, Nablan_T, seq, t, es, p, ut, ux, uy, un, utp, uxp, uyp, unp, pitt, pitx, pity, pitn, pixx, pixy, pixn, piyy, piyn, pinn, Pi, dxut, dyut, dnut, dxux, dyux, dnux, dxuy, dyuy, dnuy, dxun, dyun, dnun, dkvk, d_dt, hydroParams);
+	setDissipativeSourceTerms(pimunuRHS, &piRHS, nbmuRHS, nbt, nbx, nby, nbn, rhobs, alphaBs, Nablat_alphaB, Nablax_alphaB, Nablay_alphaB, Nablan_alphaB, Ts, seq, t, es, p, ut, ux, uy, un, utp, uxp, uyp, unp, pitt, pitx, pity, pitn, pixx, pixy, pixn, piyy, piyn, pinn, Pi, dxut, dyut, dnut, dxux, dyux, dnux, dxuy, dyuy, dnuy, dxun, dyun, dnun, dkvk, d_dt, hydroParams);
     
     // currents that are switched off get no source and therefore stay zero
     for(unsigned int n = 0; n < NUMBER_PROPAGATED_PIMUNU_COMPONENTS; ++n) S[n+4] = physics.shear ? pimunuRHS[n] : 0.0;// for shear

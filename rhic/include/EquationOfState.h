@@ -43,6 +43,5 @@ PRECISION equilibriumPressureWB(PRECISION e);
 
 PRECISION effectiveTemperatureWB(PRECISION e);
 
-PRECISION equilibriumEnergyDensityWB(PRECISION T);
 
 #endif /* EQUATIONOFSTATE_H_ */

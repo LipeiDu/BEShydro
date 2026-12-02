@@ -9,23 +9,13 @@
 
 #include <stdio.h>
 
-//shear transport coefficients
-
-const PRECISION delta_pipi = 0.;//1.33333;
-const PRECISION tau_pipi = 0.;//1.42857;
-const PRECISION delta_PiPi = 0.666667;
-const PRECISION lambda_piPi = 1.2;
-const PRECISION tau_piw = 0.;//1.0; //coupling between shear and vorticity
+// second-order transport coefficients (delta_pipi, tau_pipi, ...) are run-time options, see Physics.h
 
 //bulk transport coefficients
 
 PRECISION bulkViscosityToEntropyDensity(PRECISION T);
 
 // baryon transport coefficients
-
-const PRECISION delta_nn = 1.0;//0.;//
-const PRECISION lambda_nn = 0.;//0.6;
-const PRECISION tau_nw = 0.;//1.0;// coupling between baryon diffusion and vorticity
 
 // functions
 
@@ -34,6 +24,8 @@ void getBaryonDiffusionCoefficientTable();
 void baryonDiffusionCoefficient(PRECISION T, PRECISION muB, PRECISION * const __restrict__ diffusionCoeff);
 
 PRECISION baryonDiffusionCoefficientKinetic(PRECISION Cb, PRECISION T, PRECISION rhob, PRECISION alphaB, PRECISION e, PRECISION p);
+
+PRECISION baryonDiffusionCoefficientTest(PRECISION Cb, PRECISION T, PRECISION rhob, PRECISION alphaB);
 
 PRECISION baryonDiffusionCoefficientAdscft(PRECISION T, PRECISION rhob, PRECISION alphaB, PRECISION e, PRECISION p, PRECISION seq);
 

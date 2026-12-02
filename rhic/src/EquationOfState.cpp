@@ -18,9 +18,9 @@
 #define EOS_TABLE_SIZE 188580
 
 /**************************************************************************************************************************************************/
-/* Equation of State tables, X(e, rhob)
-/* (1) conformal, see e.g. 1204.6710                  -> eos/EOS3
-/* (2) NEOS-B, PRC 98 (2018) 034916                    -> eos/neosb
+// Equation of State tables, X(e, rhob)
+// (1) conformal, see e.g. 1204.6710                  -> eos/EOS3
+// (2) NEOS-B, PRC 98 (2018) 034916                    -> eos/neosb
 /**************************************************************************************************************************************************/
 
 // conformal EoS with baryon: three-column tables (e, rhob, value); p = e/3 needs no table
@@ -61,11 +61,11 @@ static void readNEOSTables()
     double drhob;
 
     for(int j = 0; j < 7; ++j){
-        sprintf(fname, "%s%d%s.dat", "eos/neosb/neos", j+1, "_t");
+        snprintf(fname, sizeof(fname), "%s%d%s.dat", "eos/neosb/neos", j+1, "_t");
         eosfilet = fopen(fname, "r");
-        sprintf(fname, "%s%d%s.dat", "eos/neosb/neos", j+1, "_p");
+        snprintf(fname, sizeof(fname), "%s%d%s.dat", "eos/neosb/neos", j+1, "_p");
         eosfilep = fopen(fname, "r");
-        sprintf(fname, "%s%d%s.dat", "eos/neosb/neos", j+1, "_mub");
+        snprintf(fname, sizeof(fname), "%s%d%s.dat", "eos/neosb/neos", j+1, "_mub");
         eosfilemb = fopen(fname, "r");
 
         if(eosfilet==NULL||eosfilep==NULL||eosfilemb==NULL)
@@ -116,11 +116,12 @@ void loadEquationOfState()
         case EOS_CONFORMAL_BARYON: readConformalBaryonTables(); break;
         case EOS_WB:               printf("The Wuppertal-Budapest EOS (no baryon density) is used...\n"); break;
         case EOS_CONFORMAL:        printf("The conformal EOS p = e/3 (no baryon density) is used...\n"); break;
+        case EOS_BOLTZMANN:        printf("The massless Boltzmann gas EOS with baryon density is used...\n"); break;
     }
 }
 
 /**************************************************************************************************************************************************/
-/* Functions for bilinear interpolation
+// Functions for bilinear interpolation
 /**************************************************************************************************************************************************/
 
 // column major index for 2d array
@@ -172,7 +173,7 @@ PRECISION InferredPrimaryVariable(PRECISION e, PRECISION rhob, PRECISION e_start
 
 
 /**************************************************************************************************************************************************/
-/* Zone lookups for the (e, rhob) tables, By Lipei Jan 18, 2018
+// Zone lookups for the (e, rhob) tables, By Lipei Jan 18, 2018
 /* input units: e [1/fm^4], rhob [1/fm^3]; output: table units rescaled by hbarc*/
 /**************************************************************************************************************************************************/
 
@@ -292,7 +293,7 @@ static PRECISION primaryVariablesConformalEOS(PRECISION e, PRECISION rhob, const
 
 
 /**************************************************************************************************************************************************/
-/* Equation of State, functions X(e, rhob), dispatched on physics.eos
+// Equation of State, functions X(e, rhob), dispatched on physics.eos
 /**************************************************************************************************************************************************/
 
 PRECISION equilibriumEntropy(PRECISION e, PRECISION rhob, PRECISION p, PRECISION T, PRECISION alphaB){
@@ -308,6 +309,7 @@ PRECISION chemicalPotentialOverT(PRECISION e, PRECISION rhob){
     switch (physics.eos) {
         case EOS_NEOS:             return primaryVariablesEOS(e, rhob, EOState->alphab)*HBARC;
         case EOS_CONFORMAL_BARYON: return primaryVariablesConformalEOS(e, rhob, EOState->alphab)*HBARC;
+        case EOS_BOLTZMANN:        return (PRECISION) log(27*M_PI*M_PI/16) + 4*log(rhob) - 3*log(e);
         default:                   return 0.0;
     }
 }
@@ -325,6 +327,7 @@ PRECISION effectiveTemperature(PRECISION e, PRECISION rhob) {
         case EOS_NEOS:             return primaryVariablesEOS(e, fabs(rhob), EOState->Temperature);
         case EOS_CONFORMAL_BARYON: return primaryVariablesConformalEOS(e, fabs(rhob), EOState->Temperature);
         case EOS_WB:               return effectiveTemperatureWB(e);
+        case EOS_BOLTZMANN:        return e/rhob/3.0;
         default:                   return powf(e/EOS_FACTOR, 0.25);
     }
 }
@@ -418,7 +421,7 @@ PRECISION dPdE(PRECISION e, PRECISION rhob) {
 
 
 /**************************************************************************************************************************************************/
-/* Equation of state from the Wuppertal-Budapest collaboration, functions X(e)
+// Equation of state from the Wuppertal-Budapest collaboration, functions X(e)
 /**************************************************************************************************************************************************/
 
 PRECISION equilibriumPressureWB(PRECISION e) {
@@ -496,59 +499,6 @@ PRECISION effectiveTemperatureWB(PRECISION e) {
        + 11179.193315394154 * e6 + 17965.67607192861 * e7
        + 1051.0730543534657 * e8 + 5.916312075925817 * e9
        + 0.003778342768228011 * e10 + 1.8472801679382593e-7 * e11);
-
-}
-
-PRECISION equilibriumEnergyDensityWB(PRECISION T) {
-
-	double T1 = (double) T;
-	double T2 = T1 * T1;
-	double T3 = T2 * T1;
-	double T4 = T3 * T1;
-	double T5 = T4 * T1;
-	double T6 = T5 * T1;
-	double T7 = T6 * T1;
-	double T8 = T7 * T1;
-	double T9 = T8 * T1;
-	double T10 = T9 * T1;
-	double T11 = T10 * T1;
-	double T12 = T11 * T1;
-	double T13 = T12 * T1;
-	double T14 = T13 * T1;
-	double T15 = T14 * T1;
-	double T16 = T15 * T1;
-	double T17 = T16 * T1;
-	double T18 = T17 * T1;
-	double T19 = T18 * T1;
-	double T20 = T19 * T1;
-	double T21 = T20 * T1;
-	double T22 = T21 * T1;
-	double T23 = T22 * T1;
-    
-	return (-0.011958188410851651 + 119.89423098138208 * T
-			- 3156.9475699248055 * T2 + 32732.86844374939 * T3
-			- 187899.8994764422 * T4 + 712537.3610845465 * T5
-			- 1.557049803609345e6 * T6 + 1.4852519861308339e6 * T7
-			+ 532132.6079941876 * T8 - 1.963099445042592e6 * T9
-			- 4484.44579242679 * T10 + 1.7984228830058286e6 * T11
-			+ 119345.25619517374 * T12 - 1.3499773937058165e6 * T13
-			- 207838.4995663606 * T14 + 654970.2138652403 * T15
-			- 78643.00334616247 * T16 + 40274.00078068926 * T17
-			+ 422619.58977657766 * T18 - 409688.07836393174 * T19
-			- 62005.75915066359 * T20 + 46788.14270090656 * T21
-			+ 40784.330477857235 * T22 - 12589.47744840392 * T23)
-			/ (31630.074365558292 - 127100.88940643385 * T
-					+ 173528.1225422275 * T2 - 39403.297956865215 * T3
-					- 85582.57873541754 * T4 + 9320.560804233442 * T5
-					+ 50882.74198960172 * T6 + 20335.926473421183 * T7
-					- 14897.725710713818 * T8 - 23836.484117457 * T9
-					- 13726.013896090335 * T10 + 4517.908673107615 * T11
-					+ 18056.19917986404 * T12 + 14954.82860467155 * T13
-					+ 2569.623976952738 * T14 - 9304.046211514986 * T15
-					- 15606.429173842751 * T16 + 8383.710735812094 * T17
-					+ 1591.3177623932843 * T18 - 678.748230997762 * T19
-					- 33.58687934953277 * T20 + 3.2520554133126285 * T21
-					- 0.19647288043440464 * T22 + 0.005443394551264717 * T23);
 
 }
 

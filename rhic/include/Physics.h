@@ -15,7 +15,8 @@ enum EquationOfStateType
 	EOS_NEOS = 0,           // lattice-QCD based NEOS-B with net baryon density (eos/neosb)
 	EOS_CONFORMAL_BARYON,   // massless quark-gluon gas with net baryon density (eos/EOS3)
 	EOS_WB,                 // Wuppertal-Budapest parametrization, no baryon density
-	EOS_CONFORMAL           // p = e/3, no baryon density
+	EOS_CONFORMAL,          // p = e/3, no baryon density
+	EOS_BOLTZMANN           // massless Boltzmann gas with baryon density, analytic (test EOS)
 };
 
 // Run-time physics and output options. Filled once at start-up from hydro.properties
@@ -33,6 +34,19 @@ struct PhysicsOptions
 	int  eos;              // EquationOfStateType
 
 	bool dynamicalSources; // derived: set when the initial condition uses dynamical sources
+
+	// coordinates: Milne (tau, x, y, eta_s) by default; Cartesian only for ideal fluids
+	// on grids with a single cell in the third direction (e.g. the Riemann test)
+	bool cartesian;
+
+	// numerics
+	double fluxLimiterTheta;    // generalized minmod flux limiter parameter, 1 <= theta <= 2
+	bool regulation;            // regulate dissipative currents in dilute regions
+
+	// second-order transport coefficients (DNMR)
+	double delta_pipi, tau_pipi, delta_PiPi, lambda_piPi, tau_piw;
+	double delta_nn, lambda_nn, tau_nw;
+	int baryonRelaxationTimeType; // 0: tau_n = cB/T, 1: tau_n = 9/(4 n) (longitudinal test)
 
 	// output
 	int  outputEveryNSteps;     // write evolution snapshots every N time steps

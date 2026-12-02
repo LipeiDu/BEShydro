@@ -20,7 +20,7 @@
 #endif
 
 /**************************************************************************************************************************************************/
-/* instances
+// instances
 /**************************************************************************************************************************************************/
 
 CONSERVED_VARIABLES *q, *Q, *qS;
@@ -44,7 +44,7 @@ DYNAMICAL_SOURCES *Source;
 
 
 /**************************************************************************************************************************************************/
-/* column compact index
+// column compact index
 /**************************************************************************************************************************************************/
 
 int columnMajorLinearIndex(int i, int j, int k, int nx, int ny) {
@@ -53,7 +53,7 @@ int columnMajorLinearIndex(int i, int j, int k, int nx, int ny) {
 
 
 /**************************************************************************************************************************************************/
-/* allocate memory for all external variables
+// allocate memory for all external variables
 /**************************************************************************************************************************************************/
 
 void allocateHostMemory(int len) {
@@ -210,7 +210,7 @@ void allocateHostMemory(int len) {
 
 
 /**************************************************************************************************************************************************/
-/* set values for variables, e.g. T^tau^mu and N^tau calculated from flow velocity and energy density etc. at the beginning of the event
+// set values for variables, e.g. T^tau^mu and N^tau calculated from flow velocity and energy density etc. at the beginning of the event
 /**************************************************************************************************************************************************/
 
 void setConservedVariables(double t, void * latticeParams) {
@@ -296,7 +296,7 @@ void setConservedVariables(double t, void * latticeParams) {
 
 
 /**************************************************************************************************************************************************/
-/* zero the currents that are switched off (initial conditions may have filled them)
+// zero the currents that are switched off (initial conditions may have filled them)
 /**************************************************************************************************************************************************/
 
 void zeroDisabledCurrents(int len) {
@@ -314,7 +314,7 @@ void zeroDisabledCurrents(int len) {
 
 
 /**************************************************************************************************************************************************/
-/* set values for ghost cells
+// set values for ghost cells
 /**************************************************************************************************************************************************/
 
 void setGhostCells(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, FLUID_VELOCITY * const __restrict__ u, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq)
@@ -454,7 +454,7 @@ PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PREC
 
 
 /**************************************************************************************************************************************************/
-/* give the current value of variables to be the ones of previous step
+// give the current value of variables to be the ones of previous step
 /**************************************************************************************************************************************************/
 
 void swap(CONSERVED_VARIABLES **arr1, CONSERVED_VARIABLES **arr2) {
@@ -481,7 +481,7 @@ void swapPrimaryVariables(PRECISION **arr1, PRECISION **arr2) {
 
 
 /**************************************************************************************************************************************************/
-/* free host memory
+// free host memory
 /**************************************************************************************************************************************************/
 
 void freeHostMemory() {
