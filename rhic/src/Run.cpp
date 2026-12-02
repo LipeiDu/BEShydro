@@ -8,6 +8,8 @@
 #include <stdio.h> // for printf
 #include <sys/time.h> // for timing
 #include <unistd.h> // for current working directory
+#include <sys/stat.h> // for mkdir
+#include <errno.h>
 #include <libconfig.h>
 
 #include "../include/BEShydroLOGO.h"
@@ -44,6 +46,12 @@ int main(int argc, char **argv) {
 
 	if (loadCommandLineArguments(argc, argv, &cli) != 0)
 		return 1;
+
+	// create the output directory if needed
+	if (mkdir(cli.outputDirectory, 0755) != 0 && errno != EEXIST) {
+		fprintf(stderr, "Cannot create output directory %s\n", cli.outputDirectory);
+		return 1;
+	}
 
 	char *rootDirectory = getcwd(NULL, 0);
     

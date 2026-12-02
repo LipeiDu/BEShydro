@@ -1,3 +1,4 @@
+#include <stdlib.h>
 //**********************************************************************************//
 //  BEShydro: A (3+1)-dimensional diffusive relativistic hydrodynamic code          //
 //                                                                                  //
@@ -20,6 +21,10 @@ void loadHydroParameters(config_t *cfg, const char* configDirectory, void * para
 	char fname[255];
 	snprintf(fname, sizeof(fname), "%s/%s", configDirectory, "hydro.properties");
 	if (!config_read_file(cfg, fname)) {
+		if (config_error_type(cfg) == CONFIG_ERR_PARSE) {
+			fprintf(stderr, "Error in %s line %d: %s\n", fname, config_error_line(cfg), config_error_text(cfg));
+			exit(-1);
+		}
 		fprintf(stderr, "No configuration file  %s found for hydrodynamic parameters - %s.\n", fname, config_error_text(cfg));
 		fprintf(stderr, "Using default hydrodynamic configuration parameters.\n");
 	}

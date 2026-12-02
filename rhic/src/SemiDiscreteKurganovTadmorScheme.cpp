@@ -115,37 +115,53 @@ PRECISION localPropagationSpeed(PRECISION utr, PRECISION uxr, PRECISION uyr, PRE
 /**************************************************************************************************************************************************/
 
  
-void flux(const PRECISION * const __restrict__ data, PRECISION * const __restrict__ result,
-		PRECISION (* const rightHalfCellExtrapolation)(PRECISION qmm, PRECISION qm, PRECISION q, PRECISION qp, PRECISION qpp),
-		PRECISION (* const leftHalfCellExtrapolation)(PRECISION qmm, PRECISION qm, PRECISION q, PRECISION qp, PRECISION qpp),
+// Kurganov-Tadmor numerical flux at the interface j + 1/2 (forward = 1) or j - 1/2 (forward = 0).
+// The conserved variables are extrapolated to the interface with the generalized minmod limiter.
+// If an extrapolated state has no physical solution (e.g. |T^{tau i}| > T^{tau tau} next to a
+// steep, dilute edge) the scheme falls back to first order (cell-average values) at that interface.
+long fluxFirstOrderFallbacks = 0;
+
+void flux(const PRECISION * const __restrict__ data, PRECISION * const __restrict__ result, int forward,
 		PRECISION (* const spectralRadius)(PRECISION ut, PRECISION ux, PRECISION uy, PRECISION un),
 		PRECISION (* const fluxFunction)(PRECISION q, PRECISION ut, PRECISION ux, PRECISION uy, PRECISION un),
 		PRECISION t, PRECISION ePrev, PRECISION rhobPrev, PRECISION utPrev
 ) {
-	// left and right cells
+	// left and right extrapolated values of the conserved variables
 	PRECISION qR[NUMBER_ALL_EVOLVING_VARIABLES], qL[NUMBER_ALL_EVOLVING_VARIABLES];
 
-	// left and right extrapolated values of the conserved variables
-	int ptr = 0;
-	PRECISION qmm, qm, q, qp, qpp;
-    
-
 	for (unsigned int n = 0; n < NUMBER_ALL_EVOLVING_VARIABLES; ++n) {
-		qmm = *(data+ptr);
-		qm 	= *(data+ptr+1);
-		q 	= *(data+ptr+2);
-		qp 	= *(data+ptr+3);
-		qpp = *(data+ptr+4);
-		ptr+=5;
-		qR[n]	= rightHalfCellExtrapolation(qmm, qm, q, qp, qpp);
-		qL[n]	= leftHalfCellExtrapolation(qmm, qm, q, qp, qpp);
+		const PRECISION *d = data + 5 * n;   // qmm, qm, q, qp, qpp
+		if (forward) {
+			qR[n] = rightHalfCellExtrapolationForward(d[0], d[1], d[2], d[3], d[4]);
+			qL[n] = leftHalfCellExtrapolationForward(d[0], d[1], d[2], d[3], d[4]);
+		} else {
+			qR[n] = rightHalfCellExtrapolationBackwards(d[0], d[1], d[2], d[3], d[4]);
+			qL[n] = leftHalfCellExtrapolationBackwards(d[0], d[1], d[2], d[3], d[4]);
+		}
 	}
 
 	// left and right extrapolated values of the primary variables
 	PRECISION eR,pR,utR,uxR,uyR,unR,rhobR,TR,alphaBR,sR;
-	getInferredVariables(t,qR,ePrev,&eR,&pR,utPrev,&utR,&uxR,&uyR,&unR,rhobPrev,&rhobR,&TR,&alphaBR,&sR);
 	PRECISION eL,pL,utL,uxL,uyL,unL,rhobL,TL,alphaBL,sL;
-	getInferredVariables(t,qL,ePrev,&eL,&pL,utPrev,&utL,&uxL,&uyL,&unL,rhobPrev,&rhobL,&TL,&alphaBL,&sL);
+	int statusR = getInferredVariables(t,qR,ePrev,&eR,&pR,utPrev,&utR,&uxR,&uyR,&unR,rhobPrev,&rhobR,&TR,&alphaBR,&sR);
+	int statusL = getInferredVariables(t,qL,ePrev,&eL,&pL,utPrev,&utL,&uxL,&uyL,&unL,rhobPrev,&rhobL,&TL,&alphaBL,&sL);
+
+	if (statusR != 0 || statusL != 0) {
+		// first-order fallback: cell averages on either side of the interface
+		#pragma omp atomic
+		++fluxFirstOrderFallbacks;
+		for (unsigned int n = 0; n < NUMBER_ALL_EVOLVING_VARIABLES; ++n) {
+			const PRECISION *d = data + 5 * n;
+			qR[n] = forward ? d[3] : d[2];
+			qL[n] = forward ? d[2] : d[1];
+		}
+		statusR = getInferredVariables(t,qR,ePrev,&eR,&pR,utPrev,&utR,&uxR,&uyR,&unR,rhobPrev,&rhobR,&TR,&alphaBR,&sR);
+		statusL = getInferredVariables(t,qL,ePrev,&eL,&pL,utPrev,&utL,&uxL,&uyL,&unL,rhobPrev,&rhobL,&TL,&alphaBL,&sL);
+		if (statusR != 0 || statusL != 0) {
+			fprintf(stderr, "Error: no physical solution for the cell averages next to an interface at tau = %g.\n", t);
+			exit(EXIT_FAILURE);
+		}
+	}
 
 	PRECISION a,qR_n,qL_n,FqR,FqL,res;
 	a = localPropagationSpeed(utR,uxR,uyR,unR,utL,uxL,uyL,unL,spectralRadius);

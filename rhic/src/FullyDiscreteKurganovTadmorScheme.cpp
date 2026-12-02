@@ -175,10 +175,10 @@ void eulerStepKernelX(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 				PRECISION result[NUMBER_ALL_EVOLVING_VARIABLES];
                 
                 PRECISION Hforward[NUMBER_ALL_EVOLVING_VARIABLES];
-				flux(I, Hforward, &rightHalfCellExtrapolationForward, &leftHalfCellExtrapolationForward, &spectralRadiusX, &Fx, t, e[s], rhob[s], u->ut[s]);
+				flux(I, Hforward, 1, &spectralRadiusX, &Fx, t, e[s], rhob[s], u->ut[s]);
                 
                 PRECISION Hbackwards[NUMBER_ALL_EVOLVING_VARIABLES];
-				flux(I, Hbackwards, &rightHalfCellExtrapolationBackwards, &leftHalfCellExtrapolationBackwards, &spectralRadiusX, &Fx, t, e[s], rhob[s], u->ut[s]);
+				flux(I, Hbackwards, 0, &spectralRadiusX, &Fx, t, e[s], rhob[s], u->ut[s]);
                 
                 PRECISION Hx[NUMBER_ALL_EVOLVING_VARIABLES];
                 loadSourceTermsX(I, Hx, u, s, dx);
@@ -274,10 +274,10 @@ void eulerStepKernelY(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 				PRECISION result[NUMBER_ALL_EVOLVING_VARIABLES];
                 
                 PRECISION Hforward[NUMBER_ALL_EVOLVING_VARIABLES];
-				flux(J, Hforward, &rightHalfCellExtrapolationForward, &leftHalfCellExtrapolationForward, &spectralRadiusY, &Fy, t, e[s], rhob[s], u->ut[s]);
+				flux(J, Hforward, 1, &spectralRadiusY, &Fy, t, e[s], rhob[s], u->ut[s]);
 
                 PRECISION Hbackwards[NUMBER_ALL_EVOLVING_VARIABLES];
-				flux(J, Hbackwards, &rightHalfCellExtrapolationBackwards, &leftHalfCellExtrapolationBackwards, &spectralRadiusY, &Fy, t, e[s], rhob[s], u->ut[s]);
+				flux(J, Hbackwards, 0, &spectralRadiusY, &Fy, t, e[s], rhob[s], u->ut[s]);
 
                 PRECISION Hy[NUMBER_ALL_EVOLVING_VARIABLES];
 				loadSourceTermsY(J, Hy, u, s, dy);
@@ -373,10 +373,10 @@ void eulerStepKernelZ(PRECISION t, const CONSERVED_VARIABLES * const __restrict_
 				PRECISION result[NUMBER_ALL_EVOLVING_VARIABLES];
                 
                 PRECISION Hforward[NUMBER_ALL_EVOLVING_VARIABLES];
-				flux(K, Hforward, &rightHalfCellExtrapolationForward, &leftHalfCellExtrapolationForward, &spectralRadiusZ, &Fz, t, e[s], rhob[s], u->ut[s]);
+				flux(K, Hforward, 1, &spectralRadiusZ, &Fz, t, e[s], rhob[s], u->ut[s]);
 
                 PRECISION Hbackwards[NUMBER_ALL_EVOLVING_VARIABLES];
-				flux(K, Hbackwards, &rightHalfCellExtrapolationBackwards, &leftHalfCellExtrapolationBackwards, &spectralRadiusZ, &Fz, t, e[s], rhob[s], u->ut[s]);
+				flux(K, Hbackwards, 0, &spectralRadiusZ, &Fz, t, e[s], rhob[s], u->ut[s]);
 
                 PRECISION Hz[NUMBER_ALL_EVOLVING_VARIABLES];
 				loadSourceTermsZ(K, Hz, u, s, t, dz);

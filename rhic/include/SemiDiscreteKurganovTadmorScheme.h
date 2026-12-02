@@ -32,12 +32,11 @@ PRECISION spectralRadiusZ(PRECISION ut, PRECISION ux, PRECISION uy, PRECISION un
 PRECISION localPropagationSpeed(PRECISION utr, PRECISION uxr, PRECISION uyr, PRECISION unr, PRECISION utl, PRECISION uxl, PRECISION uyl, PRECISION unl, PRECISION (*spectralRadius)(PRECISION ut, PRECISION ux, PRECISION uy, PRECISION un));
 
 // Kurganov-Tadmor numerical flux
-void flux(const PRECISION * const __restrict__ data, PRECISION * const __restrict__ result,
-		PRECISION (* const rightHalfCellExtrapolation)(PRECISION qmm, PRECISION qm, PRECISION q, PRECISION qp, PRECISION qpp),
-		PRECISION (* const leftHalfCellExtrapolation)(PRECISION qmm, PRECISION qm, PRECISION q, PRECISION qp, PRECISION qpp),
+extern long fluxFirstOrderFallbacks;  // number of interfaces where the flux fell back to first order
+
+void flux(const PRECISION * const __restrict__ data, PRECISION * const __restrict__ result, int forward,
 		PRECISION (* const spectralRadius)(PRECISION ut, PRECISION ux, PRECISION uy, PRECISION un),
 		PRECISION (* const fluxFunction)(PRECISION q, PRECISION ut, PRECISION ux, PRECISION uy, PRECISION un),
-		PRECISION t, PRECISION ePrev, PRECISION rhobPrev, PRECISION utPrev
-);
+		PRECISION t, PRECISION ePrev, PRECISION rhobPrev, PRECISION utPrev);
 
 #endif /* SEMIDISCRETEKURGANOVTADMORSCHEME_H_ */

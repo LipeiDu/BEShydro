@@ -25,6 +25,7 @@
 #include "../include/FileIO.h"
 #include "../include/InitialConditions.h"
 #include "../include/FullyDiscreteKurganovTadmorScheme.h"
+#include "../include/SemiDiscreteKurganovTadmorScheme.h"
 #include "../include/PrimaryVariables.h"
 #include "../include/EquationOfState.h"
 #include "../include/TransportCoefficients.h"
@@ -300,6 +301,8 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   }
     
   printf("Average time/step: %.3f ms\n",totalTime/((double)nsteps));
+  if (fluxFirstOrderFallbacks > 0)
+    printf("Kurganov-Tadmor flux fell back to first order at %ld interfaces (unphysical reconstructed states).\n", fluxFirstOrderFallbacks);
     
   //************************************************************************************\
   //* Deallocate memory

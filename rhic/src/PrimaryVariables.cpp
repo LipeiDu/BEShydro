@@ -6,6 +6,7 @@
 
 #include <math.h>
 #include <stdlib.h>
+#include <stdio.h>
 
 
 #include "../include/PrimaryVariables.h"
@@ -43,8 +44,7 @@ PRECISION energyDensityFromConservedVariables2(PRECISION ePrev, PRECISION M0, PR
         if(fabs(e - e0) <=  0.001 * fabs(e)) return e;
         e0 = e;
     }
-    printf("ev0 = Maxiter.\t ePrev=%.3f,\t M0=%.3f,\t M=%.3f,\t Pi=%.3f \n",ePrev,M0,M,Pi);
-    return e0;
+    return NAN; // not converged
 }
 
 // designed for the case with baryon evolution
@@ -73,9 +73,7 @@ PRECISION velocityFromConservedVariables(PRECISION M0, PRECISION Ms, PRECISION P
         if(j == floor(0.4 * MAX_ITERS)) alpha = 0.9;//In case the root solver oscillates back and forth forever
     }
     
-    printf("v0 = Maxiter.\t vPrev=%5e,\t M0=%5e,\t Ms=%5e,\t Pi=%5e,\t N0=%5e.\n",vPrev,M0,Ms,Pi,N0);
-    
-    return v0;
+    return NAN; // not converged
 }
 
 // designed for the case with baryon evolution
@@ -114,16 +112,14 @@ PRECISION utauFromConservedVariables(PRECISION M0, PRECISION Ms, PRECISION Pi, P
         if(j == floor(0.4 * MAX_ITERS)) alpha = 0.9;//In case the root solver oscillates back and forth forever
     }
     
-    printf("u0 = Maxiter.\t vPrev=%5e,\t M0=%5e,\t Ms =%5e,\t Pi=%5e,\t N0=%5e.\n",utPrev,M0,Ms,Pi,N0);
-    
-    return u0;
+    return NAN; // not converged
 }
 
 /**************************************************************************************************************************************************/
 // calculate primary variables u^\mu, e, rhob and pressure etc., from T^\tau^mu N^\tau and dissipative components
 /**************************************************************************************************************************************************/
 
-void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, PRECISION ePrev, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, PRECISION utPrev, PRECISION * const __restrict__ ut, PRECISION * const __restrict__ ux, PRECISION * const __restrict__ uy, PRECISION * const __restrict__ un, PRECISION rhobPrev, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ T, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ seq) {
+int getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, PRECISION ePrev, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, PRECISION utPrev, PRECISION * const __restrict__ ut, PRECISION * const __restrict__ ux, PRECISION * const __restrict__ uy, PRECISION * const __restrict__ un, PRECISION rhobPrev, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ T, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ seq) {
     
 	PRECISION ttt = q[0];
 	PRECISION ttx = q[1];
@@ -148,6 +144,9 @@ void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, P
 	PRECISION M  = M1 * M1 + M2 * M2 + t * t * M3 * M3;
     PRECISION Ms = sqrt(M);
 
+    // no solution with |v| < 1 exists if the momentum exceeds the energy
+    if (!(Ms < M0)) return 2;
+
     //**************************************************************************
     // SECTION I: baryon evolution is off
     //**************************************************************************
@@ -155,18 +154,7 @@ void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, P
     if (!physics.baryon) {
     
     *e = energyDensityFromConservedVariables2(ePrev, M0, M, Pi, rhobPrev);
-
-	if (isnan(*e)) {
-		printf("e is nan. \n M0=%.3f,\t M1=%.3f,\t M2=%.3f,\t M3=%.3f\n", M0, M1, M2, M3);
-        printf("ttt=%.3f,\t ttx=%.3f,\t tty=%.3f,\t ttn=%.3f\n", ttt, ttx, tty, ttn);
-        printf("pitt=%.3f,\t pitx=%.3f,\t pity=%.3f,\t pitn=%.3f\n", pitt, pitx, pity, pitn);
-	}
-    
-    if (isinf(*e)) {
-        printf("e is inf. \n M0=%.3f,\t M1=%.3f,\t M2=%.3f,\t M3=%.3f\n", M0, M1, M2, M3);
-        printf("ttt=%.3f,\t ttx=%.3f,\t tty=%.3f,\t ttn=%.3f\n", ttt, ttx, tty, ttn);
-        printf("pitt=%.3f,\t pitx=%.3f,\t pity=%.3f,\t pitn=%.3f\n", pitt, pitx, pity, pitn);
-    }
+    if (isnan(*e) || isinf(*e)) return 1;
     
     *p = equilibriumPressure(*e, rhobPrev);
 
@@ -186,7 +174,7 @@ void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, P
     
     *seq = equilibriumEntropy(*e, 0.0, *p, *T, 0.0);
     
-        return;
+        return 0;
     }
 
     //**************************************************************************
@@ -202,9 +190,6 @@ void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, P
     
     v0 = velocityFromConservedVariables(M0, Ms, Pi, N0, vPrev);
     
-    if (isnan(v0)) {
-        printf("v0 = nan.\t vPrev=%5e,\t M0=%5e,\t Ms=%5e,\t Pi=%5e,\t rhobPrev=%5e,\t N0=%5e.\n",vPrev,M0,Ms,Pi,rhobPrev,N0);
-    }
     
     if(v0<0.563624&&v0>=0)
     {
@@ -228,9 +213,6 @@ void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, P
 
         u0 = utauFromConservedVariables(M0, Ms, Pi, N0, utPrev);
         
-        if (isnan(u0)) {
-            printf("u0 = nan.\t utPrev=%5e,\t M0=%5e,\t Ms=%5e,\t Pi=%5e,\t rhobPrev=%5e,\t N0=%5e.\n",utPrev,M0,Ms,Pi,rhobPrev,N0);
-        }
         
         *e    = M0 - Ms * sqrt(1 - 1/(u0*u0));
         *rhob = N0/u0;
@@ -244,10 +226,7 @@ void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, P
         *un = u0 * M3/(M0 + P);
     }
     
-    if (isnan(*e)||isinf(*e)) {
-        printf("Error: e is nan or inf. Quit...\n");
-        exit (EXIT_FAILURE);
-    }
+    if (isnan(*e)||isinf(*e)) return 1;
     
     
     // code stablization
@@ -268,6 +247,7 @@ void getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, P
 
     *seq = equilibriumEntropy(*e, *rhob, *p, *T, *alphaB);
     
+    return 0;
 }
 
 
@@ -328,18 +308,17 @@ void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q
                 
                 PRECISION _e,_rhob,_p,_T,_alphaB,_ut,_ux,_uy,_un,_seq;
                 
-                getInferredVariables(t,q_s,e[s],&_e,&_p,ut_s,&_ut,&_ux,&_uy,&_un,rhob[s],&_rhob,&_T,&_alphaB,&_seq);
+                if (getInferredVariables(t,q_s,e[s],&_e,&_p,ut_s,&_ut,&_ux,&_uy,&_un,rhob[s],&_rhob,&_T,&_alphaB,&_seq) != 0) {
+                    fprintf(stderr, "Error: no physical solution for the primary variables at tau = %g, cell (i, j, k) = (%d, %d, %d):\n"
+                            "  T^tau^tau - pi^tau^tau = %g, previous e = %g, rhob = %g, u^tau = %g, Pi = %g, N^tau - n^tau = %g\n",
+                            t, i - 2, j - 2, k - 2, q_s[0] - q_s[4], e[s], rhob[s], ut_s, q_s[NUMBER_CONSERVED_VARIABLES_NO_BULK],
+                            q_s[NUMBER_CONSERVED_VARIABLES] - q_s[NUMBER_CONSERVED_VARIABLES+1]);
+                    exit(EXIT_FAILURE);
+                }
                 
                 //**************************************************************************
                 // pass the updated value to external arries
                 //**************************************************************************
-                // stabilization in dilute regions: use the baryon density just obtained
-                // (rhob[s] still holds the value of an earlier stage, zero at the first step)
-                if (physics.baryonDiffusion && _rhob<=1.e-2){
-
-                    q->nbt[s] = 1.e-6;
-                    q->nbn[s] = 1.e-6;
-                }
                 e[s] = _e;
                 rhob[s]  = _rhob;
                 T[s] = _T;

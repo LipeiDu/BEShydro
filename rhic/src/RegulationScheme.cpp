@@ -90,7 +90,7 @@ void regulateDissipativeCurrents(PRECISION t, const CONSERVED_VARIABLES * const 
                 if(r_pi>rmax_pi) facpi = rmax_pi/r_pi;
                 if(isnan(facpi))   printf("found facpi Nan\n");
                 
-                if(r_Pi>rmax_Pi) facpi = rmax_Pi/r_Pi;
+                if(r_Pi>rmax_Pi) facPi = rmax_Pi/r_Pi;
                 if(isnan(facPi))   printf("found facPi Nan\n");
                 
                 if(r_n>rmax_n) facn = rmax_n/r_n;
