@@ -74,8 +74,7 @@ python3 tests/validation/validate.py /tmp/val            # add --plots docs/vali
 
 `validate.py` needs only numpy. It compares with the exact Riemann solution, the Bjorken and
 Gubser semi-analytic solutions (ported from the notebooks in `tests/Plotting/`) and the MUSIC
-results in `tests/MUSIC-test/`; for the longitudinal test it checks baryon-number conservation
-(its reference is a Mathematica PDE solution, `tests/Plotting/Test_LongitudinalExpansion.nb`).
+results in `tests/MUSIC-test/`, and the tabulated Mathematica PDE solution for the longitudinal test.
 
 This code is based on a CPU version of **GPU-VH** developed by [arXiv:1608.06577](http://inspirehep.net/record/1482957). If you use **BEShydro**, please cite the papers above.
 

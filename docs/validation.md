@@ -15,7 +15,7 @@ as a dashed line of the same colour.
 | [Bjorken flow](#2-bjorken-flow) | shear, bulk, baryon diffusion; non-conformal EOS | semi-analytic (ODEs) | ≤ 0.13 % in all quantities |
 | [Gubser flow](#3-gubser-flow) | (2+1)D shear and baryon diffusion with transverse flow | semi-analytic | 0.6 % in $\mathcal{E}$, $n$, $u^x$; 2–6 % in $\pi^{\mu\nu}$, $n^\eta$ |
 | [Comparison with MUSIC](#4-comparison-with-music) | longitudinal dynamics with baryon diffusion, lattice-QCD EOS | MUSIC | 1–3 % (L1) |
-| [Longitudinal expansion](#5-longitudinal-expansion-with-baryon-diffusion) | (1+1)D baryon diffusion | conservation law | baryon number conserved to $10^{-8}$ |
+| [Longitudinal expansion](#5-longitudinal-expansion-with-baryon-diffusion) | (1+1)D baryon diffusion, conformal EOS with baryon density | numerical PDE solution (Mathematica) | 1.5–3 % (L1) in $\mu_B$, $u^\eta$, $n^\eta$ |
 
 ## Reproducing
 
@@ -112,7 +112,10 @@ change sign (the profiles themselves overlap in the figure).
 
 Setup ([`music/`](../tests/validation/music)): 695 cells, $\Delta\eta_s = 0.02$, $\tau_0 = 1$ fm,
 NEOS-B equation of state, ideal for $T^{\mu\nu}$, baryon diffusion with
-$\kappa_B = C_B n/\mu_B$, $\tau_n = C_B/T$, $C_B = 0.2$, $\delta_{nn} = \lambda_{nn} = 0$.
+$\kappa_B = C_B n/\mu_B$, $\tau_n = C_B/T$, $C_B = 0.2$, $\delta_{nn} = \lambda_{nn} = 0$
+(relaxation equation without second-order terms). The MUSIC run used the same equation and
+coefficients with `EOS_to_use = 10` (NEOS-B), $\theta = 1.8$ and $\Delta\tau = 0.02$ fm; its input file
+and notes are in [`tests/MUSIC-test/`](../tests/MUSIC-test).
 
 ![Comparison with MUSIC](validation/music.png)
 
@@ -123,22 +126,34 @@ $\kappa_B = C_B n/\mu_B$, $\tau_n = C_B/T$, $C_B = 0.2$, $\delta_{nn} = \lambda_
 | 10 | 2.8 % | 2.6 % |
 | 20 | 2.2 % | 3.0 % |
 
-The equation of state used for the stored MUSIC run is not recorded in the repository; part of the
-few-percent difference at late times may come from differences in the EOS tables of the two codes.
+Both codes use NEOS-B; the remaining few-percent differences at late times are at the level expected
+from the different numerical schemes, time steps ($\Delta\tau = 0.005$ vs. 0.02 fm) and EOS table
+interpolation of the two codes.
 
 ## 5. Longitudinal expansion with baryon diffusion
 
-(1+1)D longitudinal expansion of a massless Boltzmann gas with two baryon-density bumps, which spread
-through baryon diffusion ($\kappa_B = 3/16$, $\tau_n = 9/(4n)$). The reference for this test is a
-direct numerical solution of the same partial differential equations in Mathematica
-([`Test_LongitudinalExpansion.nb`](../tests/Plotting/Test_LongitudinalExpansion.nb)), which is not
-reproduced here. As a check that does not need it, the total baryon number
-$\tau\int N^\tau\, d\eta_s$ is conserved to better than $10^{-8}$ up to $\tau = 8$ fm.
+(1+1)D longitudinal expansion of a massless Boltzmann gas ($g = 16$) with two baryon-density bumps on
+a constant background, $n(\eta_s) = 16T_0^3/\pi^2 + n_\mathrm{max}[G(\eta_s+1) + G(\eta_s-1)]$ with
+$T_0 = 0.5$ GeV, $n_\mathrm{max} = 10\ \mathrm{fm}^{-3}$ and $\mu_B/T = 0$ in the background. The baryon
+diffusion current, driven by $\nabla^\mu(\mu_B/T)$ with $\kappa_B = 3/16$ and $\tau_n = 9/(4n)$, spreads the
+bumps and generates longitudinal flow. The reference is a direct numerical solution of the same partial
+differential equations in Mathematica ([`Test_LongitudinalExpansion.nb`](../tests/Plotting/Test_LongitudinalExpansion.nb)),
+tabulated in [`tests/validation/longitudinal/reference/`](../tests/validation/longitudinal/reference).
 
 Setup ([`longitudinal/`](../tests/validation/longitudinal)): 401 cells, $\Delta\eta_s = 0.02$, $\tau_0 = 1$ fm,
-`equationOfState = "boltzmann"`, `kappaType = 4`, `baryonRelaxationTimeType = 1`.
+`equationOfState = "boltzmann"`, `kappaType = 4`, `baryonRelaxationTimeType = 1`, ideal $T^{\mu\nu}$.
 
 ![Longitudinal expansion](validation/longitudinal.png)
+
+Panel (a) shows the baryon density (initial profile solid grey); panels (b)–(d) compare with the reference.
+
+| $\tau$ [fm] | $\mu_B$ | $u^\eta$ | $n^\eta$ |
+|---|---|---|---|
+| 2 | 1.9 % | 2.9 % | 3.1 % |
+| 4 | 1.6 % | 2.5 % | 3.0 % |
+| 6 | 1.5 % | 2.2 % | 2.7 % |
+
+The total baryon number $\tau\int N^\tau\, d\eta_s$ is conserved to $6\times 10^{-9}$ up to $\tau = 8$ fm.
 
 ---
 

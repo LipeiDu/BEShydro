@@ -14,8 +14,8 @@ References (ported from the Mathematica notebooks in tests/Plotting/):
            WB EOS and zeta/s(T), started from the code's tau_0 values
   gubser   semi-analytic Israel-Stewart Gubser solution with baryon diffusion (conformal EOS)
   music    MUSIC results stored in tests/MUSIC-test/
-  longitudinal  no reference here (the notebook solves the PDE in Mathematica); baryon-number
-           conservation is checked instead
+  longitudinal  Mathematica solution of the same PDEs (Test_LongitudinalExpansion.nb), stored in
+           tests/validation/longitudinal/reference/, plus baryon-number conservation
 """
 import argparse
 import glob
@@ -306,17 +306,32 @@ def music(run):
 
 # ------------------------------------------------------------- longitudinal
 def longitudinal(run):
-    """Total baryon number tau * int N^tau d eta should be conserved."""
+    """Mathematica PDE solution (tests/validation/longitudinal/reference) for u^eta, n^eta and
+    mu_B at tau = 2, 4, 6 fm; plus conservation of the total baryon number tau * int N^tau d eta."""
     c = config("longitudinal")
     deta = float(c["latticeSpacingRapidity"])
+    refdir = os.path.join(HERE, "longitudinal", "reference")
+    tabs = {k: np.loadtxt(os.path.join(refdir, f)) for k, f in (("un", "ueta.dat"), ("nbn", "neta.dat"), ("muB", "muB.dat"))}
     res = {}
+    curves = []
+    for col, t in ((2, 2.0), (3, 4.0), (4, 6.0)):
+        eta_ref = tabs["un"][:, 0]
+        num = {}
+        for k in ("un", "nbn"):
+            a = load(run, k, t)
+            num[k] = np.interp(eta_ref, a[:, 2], a[:, 3])
+        a = load(run, "alphaB", t)
+        T = load(run, "T", t)
+        num["muB"] = np.interp(eta_ref, a[:, 2], a[:, 3] * T[:, 3])   # mu_B = (mu_B/T) T, in fm^-1
+        res[f"tau={t:g}"] = {k: rel_l1(num[k], tabs[k][:, col]) for k in num}
+        curves.append((t, eta_ref, {k: (num[k], tabs[k][:, col]) for k in num}))
     first = None
     for t in times(run, "Nbt"):
         a = load(run, "Nbt", t)
         total = t * np.sum(a[:, 3]) * deta
         first = total if first is None else first
-        res[f"tau={t:g}"] = {"baryon number drift": total / first - 1}
-    return res, []
+    res["baryon number"] = {"drift": total / first - 1}
+    return res, curves
 
 
 TESTS = {"riemann": riemann, "bjorken": bjorken, "gubser": gubser, "music": music, "longitudinal": longitudinal}

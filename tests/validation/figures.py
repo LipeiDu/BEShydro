@@ -145,18 +145,23 @@ def music(run, curves, outdir):
 
 def longitudinal(run, curves, outdir):
     fig, axs = plt.subplots(1, 4, figsize=(16, 3.8))
-    panels = [("e", r"$\mathcal{E}\ [\mathrm{fm}^{-4}]$"), ("rhob", r"$n\ [\mathrm{fm}^{-3}]$"),
-              ("nbn", r"$n^\eta\ [\mathrm{fm}^{-4}]$"), ("alphaB", r"$\mu_B/T$")]
-    ts = [t for t in (1.0, 2.0, 4.0, 6.0) if os.path.exists(os.path.join(run, f"e_{t:.3f}.dat"))]
-    for ax, (k, lab), tag in zip(axs, panels, "abcd"):
-        for c, t in zip(COLORS, ts):
-            a = V.load(run, k, t)
-            ax.plot(a[:, 2], a[:, 3], color=c, lw=1.6, label=rf"$\tau = {t:g}$ fm")
-        ax.set_xlabel(r"$\eta_s$")
+    # (a) baryon density (no tabulated reference): evolution from the initial double bump
+    for c, t in zip(["0.5"] + COLORS, (1.0, 2.0, 4.0, 6.0)):
+        a = V.load(run, "rhob", t)
+        axs[0].plot(a[:, 2], a[:, 3], color=c, lw=1.6, ls="-" if t == 1.0 else "--")
+    axs[0].set_ylabel(r"$n\ [\mathrm{fm}^{-3}]$")
+    panels = [("muB", r"$\mu_B\ [\mathrm{fm}^{-1}]$"), ("un", r"$u^\eta\ [\mathrm{fm}^{-1}]$"),
+              ("nbn", r"$n^\eta\ [\mathrm{fm}^{-4}]$")]
+    for ax, (k, lab) in zip(axs[1:], panels):
+        for c, (t, eta, d) in zip(COLORS, curves):
+            ax.plot(eta, d[k][1], color=c, **REF)
+            ax.plot(eta, d[k][0], color=c, **NUM)
         ax.set_ylabel(lab)
+    for ax, tag in zip(axs, "abcd"):
+        ax.set_xlabel(r"$\eta_s$")
         ax.set_xlim(-4, 4)
         _label(ax, f"({tag})")
-    axs[0].legend(loc="upper right")
+    _legend_handles(axs[1], [rf"$\tau = {t:g}$ fm" for t, _, _ in curves])
     _save(fig, outdir, "longitudinal")
 
 
