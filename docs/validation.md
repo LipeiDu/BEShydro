@@ -71,7 +71,9 @@ Setup ([`bjorken/`](../tests/validation/bjorken)): $T_0 = 4.5\ \mathrm{fm}^{-1}$
 $\eta/s = 0.2$, Navier-Stokes initial $\pi^{\mu\nu}$, $\Pi_0 = 0$; $\delta_{\pi\pi} = 4/3$,
 $\tau_{\pi\pi} = 10/7$, $\lambda_{\pi\Pi} = 1.2$, $C_B = 4$ ($\tau_n = C_B/T$), $\delta_{nn} = 1$,
 $\lambda_{nn} = 0.6$; no Navier-Stokes driving force for $n^\mu$ ($\kappa_B = 0$), so $n^\eta$ relaxes
-freely; regulation off.
+freely; regulation off. `validate.py` also includes the $\varphi_7$ term,
+$+(\varphi_7/\tau_\pi)\,\pi^2/2$ in the equation for $\pi$, when `phi7` is set; with `phi7 = 0.128571`
+($9/70$) the deviations are the same as below.
 
 ![Bjorken flow](validation/bjorken.png)
 

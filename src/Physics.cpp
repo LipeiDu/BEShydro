@@ -112,6 +112,7 @@ void loadPhysicsOptions(config_t *cfg, const char *configDirectory)
 	getDoubleProperty(cfg, "delta_PiPi", &physics.delta_PiPi, 0.666667);
 	getDoubleProperty(cfg, "lambda_piPi", &physics.lambda_piPi, 1.2);
 	getDoubleProperty(cfg, "tau_piw", &physics.tau_piw, 0.0);
+	getDoubleProperty(cfg, "phi7", &physics.phi7, 0.0);
 	getDoubleProperty(cfg, "delta_nn", &physics.delta_nn, 1.0);
 	getDoubleProperty(cfg, "lambda_nn", &physics.lambda_nn, 0.0);
 	getDoubleProperty(cfg, "tau_nw", &physics.tau_nw, 0.0);

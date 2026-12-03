@@ -49,6 +49,7 @@ struct PhysicsOptions
 
 	// second-order transport coefficients (DNMR)
 	double delta_pipi, tau_pipi, delta_PiPi, lambda_piPi, tau_piw;
+	double phi7;                // phi_7 = phi7 / P: coefficient of pi^<mu_alpha pi^nu>alpha (DNMR, massless: 9/70)
 	double delta_nn, lambda_nn, tau_nw;
 	int baryonRelaxationTimeType; // 0: tau_n = cB/T, 1: tau_n = 9/(4 n) (longitudinal test)
 

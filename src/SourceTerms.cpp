@@ -47,6 +47,7 @@ void setDissipativeSourceTerms(PRECISION * const __restrict__ pimunuRHS, PRECISI
     const PRECISION delta_PiPi = physics.delta_PiPi;
     const PRECISION lambda_piPi = physics.lambda_piPi;
     const PRECISION tau_piw = physics.tau_piw;
+    const PRECISION phi7 = physics.phi7;
     const PRECISION delta_nn = physics.delta_nn;
     const PRECISION lambda_nn = physics.lambda_nn;
     const PRECISION tau_nw = physics.tau_nw;
@@ -261,6 +262,38 @@ void setDissipativeSourceTerms(PRECISION * const __restrict__ pimunuRHS, PRECISI
 	PRECISION Iyy = I1yy + delta_pipi * I2yy - tau_piw * I3yy + tau_pipi * I4yy - lambda_piPi * Pi * syy;
 	PRECISION Iyn = I1yn + delta_pipi * I2yn - tau_piw * I3yn + tau_pipi * I4yn - lambda_piPi * Pi * syn;
 	PRECISION Inn = I1nn + delta_pipi * I2nn - tau_piw * I3nn + tau_pipi * I4nn - lambda_piPi * Pi * snn;
+
+	//*********************************************************\
+	//* phi_7 term: + (phi_7/tau_pi) pi^<mu_alpha pi^nu>alpha on the RHS, with phi_7 = phi7/P
+	//* (DNMR, PRD 85, 114047 (2012); massless Boltzmann gas: phi7 = 9/70)
+	//*********************************************************/
+	if (phi7 != 0 && p > 0) {
+		// pi^{mu nu} and the metric diag(1, -1, -1, -tau^2) in (tau, x, y, eta_s)
+		const PRECISION P[4][4] = {{pitt, pitx, pity, pitn}, {pitx, pixx, pixy, pixn},
+		                           {pity, pixy, piyy, piyn}, {pitn, pixn, piyn, pinn}};
+		const PRECISION g[4] = {1, -1, -1, -t2};
+		const PRECISION uu[4] = {ut, ux, uy, un};
+		const PRECISION ginv[4] = {1, -1, -1, -1/t2};
+		// J^{mu nu} = pi^{mu alpha} g_{alpha beta} pi^{beta nu}; pi^<mu_alpha pi^nu>alpha = J - Delta^{mu nu} J^alpha_alpha / 3
+		PRECISION J[4][4], trace = 0;
+		for (int m = 0; m < 4; ++m)
+			for (int n = m; n < 4; ++n) {
+				PRECISION sum = 0;
+				for (int a = 0; a < 4; ++a) sum += P[m][a] * g[a] * P[a][n];
+				J[m][n] = J[n][m] = sum;
+			}
+		for (int a = 0; a < 4; ++a) trace += g[a] * J[a][a];
+		PRECISION c = phi7 / p * taupiInv;
+		PRECISION I7[4][4];
+		for (int m = 0; m < 4; ++m)
+			for (int n = 0; n < 4; ++n) {
+				PRECISION Delta = (m == n ? ginv[m] : 0) - uu[m] * uu[n];
+				I7[m][n] = c * (J[m][n] - Delta * trace / 3);
+			}
+		Itt -= I7[0][0]; Itx -= I7[0][1]; Ity -= I7[0][2]; Itn -= I7[0][3];
+		Ixx -= I7[1][1]; Ixy -= I7[1][2]; Ixn -= I7[1][3];
+		Iyy -= I7[2][2]; Iyn -= I7[2][3]; Inn -= I7[3][3];
+	}
 
 	//*********************************************************\
 	//* shear stress tensor source terms, i.e. terms on RHS

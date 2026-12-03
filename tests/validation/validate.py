@@ -179,6 +179,7 @@ def bjorken(run):
     dpp, tpp = float(c["delta_pipi"]), float(c["tau_pipi"])
     dPP, lpP = float(c["delta_PiPi"]), float(c["lambda_piPi"])
     dnn, lnn = float(c["delta_nn"]), float(c["lambda_nn"])
+    phi7 = float(c.get("phi7", 0.0))
 
     ts = times(run, "e")
     def val(var, t):
@@ -206,7 +207,8 @@ def bjorken(run):
         return np.array([
             -(e + p + Pi - pi) / t,
             -Pi * tauPiInv - betaPi / t - dPP * Pi / t + lambdaPipi * pi / t,
-            -pi * taupiInv + betapi * 4 / 3 / t - (tpp / 3 + dpp) * pi / t + 2 * lpP * Pi / 3 / t,
+            -pi * taupiInv + betapi * 4 / 3 / t - (tpp / 3 + dpp) * pi / t + 2 * lpP * Pi / 3 / t
+            + phi7 / p * taupiInv * pi * pi / 2,
             -n / t,
             -neta * taunInv - (1 + dnn + 2 / 3 * lnn) * neta / t,
         ])

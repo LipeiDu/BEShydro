@@ -128,6 +128,7 @@ $\tau_\Pi = (\zeta/s)/[15(1/3-c_s^2)^2 T]$, $\lambda_{\Pi\pi} = 8(1/3-c_s^2)/5$.
 | `kappaType` | $\kappa_B$: `0` kinetic theory, `1` holographic model (table in [`tables/baryon-diffusion/`](../tables/baryon-diffusion)), `2` AdS/CFT, `3` zero (no Navier-Stokes force), `4` test ($C_B n/\mu_B$; 3/16 with the Boltzmann EOS) | 0 |
 | `baryonRelaxationTimeType` | `0`: $\tau_n = C_B/T$, `1`: $\tau_n = 9/(4n)$ | 0 |
 | `delta_pipi`, `tau_pipi`, `lambda_piPi`, `tau_piw` | second-order shear coefficients $\delta_{\pi\pi}$, $\tau_{\pi\pi}$, $\lambda_{\pi\Pi}$, $\tau_{\pi\omega}$ | 0, 0, 1.2, 0 |
+| `phi7` | $\varphi_7 \mathcal{P}$: adds $(\varphi_7/\tau_\pi)\,\pi^{\langle\mu}{}_\alpha\pi^{\nu\rangle\alpha}$ to the shear equation, with $\varphi_7 =$ `phi7`$/\mathcal{P}$ (DNMR massless Boltzmann gas: $9/70 = 0.128571$) | 0 |
 | `delta_PiPi` | $\delta_{\Pi\Pi}$ | 0.666667 |
 | `delta_nn`, `lambda_nn`, `tau_nw` | $\delta_{nn}$, $\lambda_{nn}$, $\tau_{n\omega}$ | 1, 0, 0 |
 
