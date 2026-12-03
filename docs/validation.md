@@ -28,7 +28,7 @@ python3 tests/validation/validate.py /tmp/val --plots docs/validation   # redraw
 ```
 
 `validate.py` needs only numpy. It contains the reference solutions, ported from the Mathematica
-notebooks in [`tests/Plotting/`](../tests/Plotting); the Bjorken reference uses the same
+notebooks in [`tests/validation/notebooks/`](../tests/validation/notebooks); the Bjorken reference uses the same
 equation of state and $\zeta/s(T)$ as the code, so that only the numerical solution of the
 equations of motion is tested. Deviations quoted below are $\sum|f_\mathrm{num}-f_\mathrm{ref}|/\sum|f_\mathrm{ref}|$
 over the plotted range ("L1") unless stated otherwise.
@@ -90,7 +90,7 @@ second-order viscous hydrodynamics with baryon diffusion reduces to ordinary dif
 de Sitter time $\rho$; the semi-analytic solution is mapped back to $(\tau, x, y)$.
 
 Setup ([`gubser/`](../tests/validation/gubser)): $201\times 201$ cells, $\Delta x = 0.05$ fm, $\tau_0 = 1$ fm,
-initial profile `tests/Gubser-test/Gubser_InitialProfile_IS_Baryon.dat` ($T_0 = 1.2\ \mathrm{fm}^{-1}$,
+initial profile `tests/data/gubser/Gubser_InitialProfile_IS_Baryon.dat` ($T_0 = 1.2\ \mathrm{fm}^{-1}$,
 $n = 50\ \mathrm{fm}^{-3}$ and $n^\eta = 20\ \mathrm{fm}^{-4}$ at $\rho = 0$), conformal EOS
 ($N_c = 3$, $N_f = 2.5$), $\eta/s = 0.2$, $\delta_{\pi\pi} = 4/3$, $\tau_{\pi\pi} = 0$, $C_B = 4$,
 $\delta_{nn} = 1$, $\lambda_{nn} = 0.6$, $\kappa_B = 0$, $\theta = 1.8$, regulation off.
@@ -108,14 +108,14 @@ change sign (the profiles themselves overlap in the figure).
 ## 4. Comparison with MUSIC
 
 (1+1)D longitudinal evolution with baryon diffusion, starting from the same initial profile
-(`tests/MUSIC-test/musictest.dat`) and compared with MUSIC results stored in `tests/MUSIC-test/`.
+(`tests/validation/music/reference/musictest.dat`) and compared with MUSIC results stored in the same directory.
 
 Setup ([`music/`](../tests/validation/music)): 695 cells, $\Delta\eta_s = 0.02$, $\tau_0 = 1$ fm,
 NEOS-B equation of state, ideal for $T^{\mu\nu}$, baryon diffusion with
 $\kappa_B = C_B n/\mu_B$, $\tau_n = C_B/T$, $C_B = 0.2$, $\delta_{nn} = \lambda_{nn} = 0$
 (relaxation equation without second-order terms). The MUSIC run used the same equation and
 coefficients with `EOS_to_use = 10` (NEOS-B), $\theta = 1.8$ and $\Delta\tau = 0.02$ fm; its input file
-and notes are in [`tests/MUSIC-test/`](../tests/MUSIC-test).
+and notes are in [`tests/validation/music/reference/`](../tests/validation/music/reference).
 
 ![Comparison with MUSIC](validation/music.png)
 
@@ -137,7 +137,7 @@ a constant background, $n(\eta_s) = 16T_0^3/\pi^2 + n_\mathrm{max}[G(\eta_s+1) +
 $T_0 = 0.5$ GeV, $n_\mathrm{max} = 10\ \mathrm{fm}^{-3}$ and $\mu_B/T = 0$ in the background. The baryon
 diffusion current, driven by $\nabla^\mu(\mu_B/T)$ with $\kappa_B = 3/16$ and $\tau_n = 9/(4n)$, spreads the
 bumps and generates longitudinal flow. The reference is a direct numerical solution of the same partial
-differential equations in Mathematica ([`Test_LongitudinalExpansion.nb`](../tests/Plotting/Test_LongitudinalExpansion.nb)),
+differential equations in Mathematica ([`Test_LongitudinalExpansion.nb`](../tests/validation/notebooks/Test_LongitudinalExpansion.nb)),
 tabulated in [`tests/validation/longitudinal/reference/`](../tests/validation/longitudinal/reference).
 
 Setup ([`longitudinal/`](../tests/validation/longitudinal)): 401 cells, $\Delta\eta_s = 0.02$, $\tau_0 = 1$ fm,

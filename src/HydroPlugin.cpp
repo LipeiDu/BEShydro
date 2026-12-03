@@ -14,8 +14,8 @@
 //for cornelius and writing freezeout file
 #include <fstream>
 #include "../include/Physics.h"
-#include "Memory.cpp"
-#include "FreezeOut.cpp"
+#include "freezeout/Memory.cpp"
+#include "freezeout/FreezeOut.cpp"
 
 #include "../include/HydroPlugin.h"
 #include "../include/DynamicalVariables.h"
@@ -120,8 +120,8 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   allocateHostMemory(nElements);
   // Read in the table of Equation of State with baryon
   loadEquationOfState();
-  // baryon diffusion coefficients table
-  getBaryonDiffusionCoefficientTable();
+  // baryon diffusion coefficient table (holographic model, kappaType = 1 only)
+  getBaryonDiffusionCoefficientTable(hydro->kappaType);
 
   //************************************************************************************\
   //* freeze-out surface finder

@@ -9,10 +9,10 @@
 // writes into its own buffer and the buffers are written in order, so the file does not
 // depend on the number of threads.
 
-#include "../include/DynamicalVariables.h"
-#include "../include/EquationOfState.h"
-#include "../include/FreezeOut.h"
-#include "cornelius-c++-1.3/cornelius.cpp"
+#include "../../include/DynamicalVariables.h"
+#include "../../include/EquationOfState.h"
+#include "../../include/FreezeOut.h"
+#include "../../external/cornelius-1.3/cornelius.cpp"
 #include <stdio.h>
 #include <fstream>
 #include <sstream>

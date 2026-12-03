@@ -8,12 +8,12 @@
 Only numpy is required. If matplotlib is installed, --plots DIR writes the figures of
 docs/validation.md (see figures.py).
 
-References (ported from the Mathematica notebooks in tests/Plotting/):
+References (ported from the Mathematica notebooks in tests/validation/notebooks/):
   riemann  exact solution of the relativistic Sod problem for p = e/3, with a passive density
   bjorken  0+1D ODEs for e, Pi, pi = -tau^2 pi^{eta eta}, n and n^eta, using the code's own
            WB EOS and zeta/s(T), started from the code's tau_0 values
   gubser   semi-analytic Israel-Stewart Gubser solution with baryon diffusion (conformal EOS)
-  music    MUSIC results stored in tests/MUSIC-test/
+  music    MUSIC results stored in tests/validation/music/reference/
   longitudinal  Mathematica solution of the same PDEs (Test_LongitudinalExpansion.nb), stored in
            tests/validation/longitudinal/reference/, plus baryon-number conservation
 """
@@ -292,7 +292,7 @@ def music(run):
     for t, tag in ((2.0, "t2"), (5.0, "t5"), (10.0, "t10"), (20.0, "t20")):
         out = {}
         for var, mfile in (("e", f"e_baryon_{tag}.dat"), ("rhob", f"rhoB_baryon_{tag}.dat")):
-            m = np.loadtxt(os.path.join(ROOT, "tests", "MUSIC-test", mfile))
+            m = np.loadtxt(os.path.join(ROOT, "tests", "validation", "music", "reference", mfile))
             a = load(run, var, t)
             eta, v = a[:, 2], a[:, 3]
             if var == "e":

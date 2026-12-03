@@ -197,7 +197,7 @@ void setIdealGubserInitialCondition(void * latticeParams, void * initCondParams,
     FILE *file;
     char fname[255];
 
-    snprintf(fname, sizeof(fname), "%s/%s", rootDirectory, "/tests/Gubser-test/Gubser_InitialProfile_ideal.dat");
+    snprintf(fname, sizeof(fname), "%s/%s", rootDirectory, "/tests/data/gubser/Gubser_InitialProfile_ideal.dat");
     file = fopen(fname, "r");
     
     if (file == NULL)
@@ -244,7 +244,7 @@ void setISGubserInitialCondition(void * latticeParams, const char *rootDirectory
 
 	FILE *file;
 	char fname[255];
-    snprintf(fname, sizeof(fname), "%s/%s", rootDirectory, "/tests/Gubser-test/Gubser_InitialProfile_IS_Baryon.dat");
+    snprintf(fname, sizeof(fname), "%s/%s", rootDirectory, "/tests/data/gubser/Gubser_InitialProfile_IS_Baryon.dat");
 	file = fopen(fname, "r");
     
     if (file == NULL)
@@ -310,7 +310,7 @@ void setMusicInitialCondition(void * latticeParams, const char *rootDirectory) {
     
     FILE *file;
     char fname[255];
-    snprintf(fname, sizeof(fname), "%s/%s", rootDirectory, "/tests/MUSIC-test/musictest.dat");
+    snprintf(fname, sizeof(fname), "%s/%s", rootDirectory, "/tests/validation/music/reference/musictest.dat");
     file = fopen(fname, "r");
     
         

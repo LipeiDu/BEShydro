@@ -7,15 +7,16 @@ Notes for working on the code. For running it see the [user guide](user-guide.md
 
 ```
 CMakeLists.txt          build (GSL, libconfig, OpenMP)
-rhic/src, rhic/include  the code
-rhic/freezeout          freeze-out surface finder (class FreezeOutFinder, Cornelius); #included into HydroPlugin.cpp
-rhic-conf/              documented example configuration
-eos/                    equation-of-state tables (neosb = NEOS-B, EOS3 = conformal with baryons)
-input/                  transport-coefficient tables, initial profiles
+src/, include/          the code
+src/freezeout/          freeze-out surface finder (class FreezeOutFinder); #included into HydroPlugin.cpp
+external/cornelius-1.3/ Cornelius surface finder (Huovinen and Holopainen), unmodified
+configs/                documented example configuration
+eos/                    equation-of-state tables (neosb = NEOS-B, neosbqs = NEOS-BQS, EOS3 = conformal with baryons)
+tables/baryon-diffusion/ holographic baryon transport coefficients (kappaType = 1 only)
 tests/regression/       small runs used to check that changes do not alter results
 tests/validation/       the validation tests (configs, reference data, validate.py, figures.py)
-tests/Plotting/         original Mathematica notebooks of the validation tests
-tests/Gubser-test, tests/MUSIC-test   input and reference data of the validation tests
+tests/validation/notebooks/  original Mathematica notebooks of the validation tests
+tests/data/gubser/      initial profiles of the Gubser tests (initialConditionType = 1, 3)
 docs/                   this documentation
 ```
 
@@ -110,7 +111,7 @@ direction of $\vec u$), and $T^{\tau\mu}$, $N^\tau$ of the cell are recomputed f
   and rerun the validation tests.
 * **A new configuration key:** add it to the struct and loader of the corresponding file
   (`Physics.cpp` for physics/numerics/output), give it a default that keeps the old behaviour, and
-  document it in `rhic-conf/` and the user guide.
+  document it in `configs/` and the user guide.
 * **A new initial condition:** write `setXxxInitialCondition()` in `InitialConditions.cpp` (or
   `TestInitialConditions.cpp` for test setups), declare it in `InitialConditions.h`, and add a `case` in
   `setInitialConditions()`. Set $\mathcal{E}$, $\mathcal{P}$, $n$ and $u^\mu$ on the interior cells;

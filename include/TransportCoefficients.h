@@ -19,7 +19,7 @@ PRECISION bulkViscosityToEntropyDensity(PRECISION T);
 
 // functions
 
-void getBaryonDiffusionCoefficientTable();
+void getBaryonDiffusionCoefficientTable(int kappaType);
 
 void baryonDiffusionCoefficient(PRECISION T, PRECISION muB, PRECISION * const __restrict__ diffusionCoeff);
 

@@ -80,25 +80,25 @@ PRECISION baryonDiffusionCoefficientAdscft(PRECISION T, PRECISION rhob, PRECISIO
 // Baryon diffusion coefficients
 /**************************************************************************************************************************************************/
 
-// Baryon diffusion table from PRL 115 (2015) 202301
-void getBaryonDiffusionCoefficientTable(){
-    if (!physics.baryonDiffusion) return;
+// Baryon diffusion table of the holographic model of PRL 115 (2015) 202301 (see tables/baryon-diffusion/README.md);
+// only needed for kappaType = 1
+void getBaryonDiffusionCoefficientTable(int kappaType){
+    if (!physics.baryonDiffusion || kappaType != 1) return;
     FILE *filebarycoeff;
     PRECISION temp;
     PRECISION chem;
     PRECISION chiB;
-    
+
     // in the table: T [MeV] , muB [MeV] , chi2B / T^2 , sigmaB / T , T * DB
-    filebarycoeff = fopen ("input/coefficients/BaryonDiffData.dat","r");
+    filebarycoeff = fopen ("tables/baryon-diffusion/BaryonDiffData.dat","r");
     if(filebarycoeff==NULL){
-        printf("The file BaryonDiffData.dat was not opened...\n");
+        fprintf(stderr, "Cannot open tables/baryon-diffusion/BaryonDiffData.dat (run from the repository root).\n");
         exit(-1);
     }
-    else
-    {
-        fseek(filebarycoeff,0L,SEEK_SET);
-        for(int i = 0; i < 128721; ++i){
-            fscanf(filebarycoeff,"%lf %lf %lf %lf %lf", & temp, & chem, & chiB, & BaryDiffCoeff->sigmaB[i], & BaryDiffCoeff->DB[i]);
+    for(int i = 0; i < 128721; ++i){
+        if (fscanf(filebarycoeff,"%lf %lf %lf %lf %lf", & temp, & chem, & chiB, & BaryDiffCoeff->sigmaB[i], & BaryDiffCoeff->DB[i]) != 5) {
+            fprintf(stderr, "tables/baryon-diffusion/BaryonDiffData.dat: bad or missing line %d\n", i+1);
+            exit(-1);
         }
     }
     fclose(filebarycoeff);

@@ -36,7 +36,7 @@ void loadHydroParameters(config_t *cfg, const char* configDirectory, void * para
 	getIntegerProperty(cfg, "initializePimunuNavierStokes", &initializePimunuNavierStokes, 1);
     getIntegerProperty(cfg, "initializePiNavierStokes", &initializePiNavierStokes, 1);
     
-    getIntegerProperty(cfg, "kappaType", &kappaType, 1);
+    getIntegerProperty(cfg, "kappaType", &kappaType, 0);
     
     getDoubleProperty(cfg, "cB", &cB, 0.2);
 

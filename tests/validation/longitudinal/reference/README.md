@@ -1,5 +1,5 @@
 Reference solution for the longitudinal-expansion test: numerical solution of the same
-(1+1)D equations of motion in Mathematica (`tests/Plotting/Test_LongitudinalExpansion.nb`),
+(1+1)D equations of motion in Mathematica (`tests/validation/notebooks/Test_LongitudinalExpansion.nb`),
 exported on a grid eta_s = -4, -3.9, ..., 4.
 
 Columns: eta_s, then the value at tau = 1, 2, 4, 6 fm.

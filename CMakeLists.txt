@@ -30,14 +30,13 @@ if(BESHYDRO_OPENMP)
 endif()
 
 # --- executable ---------------------------------------------------------------
-file(GLOB BESHYDRO_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/rhic/src/*.cpp)
+# src/freezeout/*.cpp and external/cornelius-1.3/cornelius.cpp are #included into HydroPlugin.cpp,
+# so only the top level of src/ is compiled.
+file(GLOB BESHYDRO_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/*.cpp)
 
 add_executable(beshydro ${BESHYDRO_SOURCES})
 
-# FreezeOut.cpp (and cornelius) are #included into HydroPlugin.cpp
-target_include_directories(beshydro PRIVATE
-  ${CMAKE_SOURCE_DIR}/rhic/include
-  ${CMAKE_SOURCE_DIR}/rhic/freezeout)
+target_include_directories(beshydro PRIVATE ${CMAKE_SOURCE_DIR}/include)
 
 target_link_libraries(beshydro PRIVATE GSL::gsl PkgConfig::LIBCONFIG)
 

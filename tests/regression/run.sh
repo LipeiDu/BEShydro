@@ -3,7 +3,7 @@
 #
 #   tests/regression/run.sh <beshydro-binary> <results-dir> [case ...]
 #
-# Must be run from the repository root (the code reads eos/, input/, tests/ relative to it).
+# Must be run from the repository root (the code reads eos/, tables/, tests/ relative to it).
 # Each case directory holds lattice/ic/hydro .properties files.
 
 set -e

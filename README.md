@@ -12,7 +12,7 @@ Requirements: a C++11 compiler, CMake ≥ 3.16, [GSL](https://www.gnu.org/softwa
 
 ```bash
 cmake -S . -B build && cmake --build build -j
-./beshydro --config rhic-conf --output output --hydro
+./beshydro --config configs --output output --hydro
 ```
 
 Everything — which currents are evolved, equation of state, transport coefficients, numerics and

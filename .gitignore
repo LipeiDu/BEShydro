@@ -6,7 +6,6 @@ beshydro
 # run products
 output/
 results/
-configs/
 
 # editor / OS cruft
 *~

@@ -36,9 +36,7 @@ This produces `./beshydro` in the repository root.
 ## Running
 
 ```bash
-./beshydro --config rhic-conf --output output --hydro
-# or
-./run.sh 8 rhic-conf output        # number of OpenMP threads, config dir, output dir
+OMP_NUM_THREADS=8 ./beshydro --config configs --output output --hydro
 ```
 
 | option | meaning |
@@ -48,7 +46,8 @@ This produces `./beshydro` in the repository root.
 | `-h`, `--hydro` | run the hydrodynamic evolution |
 
 The code must be started from the repository root: equation-of-state tables (`eos/`), transport
-coefficient tables and initial profiles (`input/`, `tests/`) are read relative to it. The number of
+coefficient tables (`tables/`), test profiles (`tests/`) and user-supplied initial data (`input/`,
+initial conditions 10, 11, 13) are read relative to it. The number of
 threads is set with `OMP_NUM_THREADS`; results do not depend on it.
 
 A run stops after `numProperTimePoints` steps or once all cells have dropped below the freeze-out
@@ -61,7 +60,7 @@ energy density; the log then ends with "All cells have dropped below freezeout e
 The three files are in [libconfig](https://hyperrealm.github.io/libconfig/) syntax
 (`key = value;`, the `;` is optional, strings in double quotes, `#` starts a comment). Missing keys
 take the defaults below; a syntax error stops the run with the line number. Floating-point values
-must be written with a decimal point (`2.0`, not `2`). [`rhic-conf/`](../rhic-conf) contains a
+must be written with a decimal point (`2.0`, not `2`). [`configs/`](../configs) contains a
 documented example, and every directory in [`tests/regression/`](../tests/regression) and
 [`tests/validation/`](../tests/validation) is a complete working configuration.
 
@@ -121,7 +120,7 @@ $\tau_\Pi = (\zeta/s)/[15(1/3-c_s^2)^2 T]$, $\lambda_{\Pi\pi} = 8(1/3-c_s^2)/5$.
 | `diluteEnergyDensityGeV` | dilute cells [GeV/fm$^3$]: $n^\mu$ is switched off smoothly where $T^{\tau\tau} - \pi^{\tau\tau}$ is below this, and $u^\tau$ is capped where $\mathcal{E}$ is below it (stabilizes dilute edges; `0.0` disables both) | 0.05 |
 | `diluteMaxLorentzFactor` | the cap on $u^\tau$ in dilute cells | 10 |
 | `cB` | $C_B$ in $\tau_n = C_B/T$ and in the kinetic-theory $\kappa_B$ | 0.2 |
-| `kappaType` | $\kappa_B$: `0` kinetic theory, `1` holographic table, `2` AdS/CFT, `3` zero (no Navier-Stokes force), `4` test ($C_B n/\mu_B$; 3/16 with the Boltzmann EOS) | 1 |
+| `kappaType` | $\kappa_B$: `0` kinetic theory, `1` holographic model (table in [`tables/baryon-diffusion/`](../tables/baryon-diffusion)), `2` AdS/CFT, `3` zero (no Navier-Stokes force), `4` test ($C_B n/\mu_B$; 3/16 with the Boltzmann EOS) | 0 |
 | `baryonRelaxationTimeType` | `0`: $\tau_n = C_B/T$, `1`: $\tau_n = 9/(4n)$ | 0 |
 | `delta_pipi`, `tau_pipi`, `lambda_piPi`, `tau_piw` | second-order shear coefficients $\delta_{\pi\pi}$, $\tau_{\pi\pi}$, $\lambda_{\pi\Pi}$, $\tau_{\pi\omega}$ | 0, 0, 1.2, 0 |
 | `delta_PiPi` | $\delta_{\Pi\Pi}$ | 0.666667 |
@@ -147,9 +146,9 @@ pixx pixy pixn piyy piyn pinn Pi Nbt nbtau nbx nby nbn muBT`.
 | type | initial condition | notes |
 |---|---|---|
 | 0 | constant energy density | |
-| 1 | Israel-Stewart Gubser flow with baryon diffusion | reads `tests/Gubser-test/Gubser_InitialProfile_IS_Baryon.dat`, $201^2$ cells, $\Delta x = 0.05$ fm |
+| 1 | Israel-Stewart Gubser flow with baryon diffusion | reads `tests/data/gubser/Gubser_InitialProfile_IS_Baryon.dat`, $201^2$ cells, $\Delta x = 0.05$ fm |
 | 2 | optical Glauber | two-component $\mathcal{E}(x, y) \times$ longitudinal profile; baryons from wounded nucleons |
-| 3 | ideal Gubser flow | reads `tests/Gubser-test/Gubser_InitialProfile_ideal.dat` |
+| 3 | ideal Gubser flow | reads `tests/data/gubser/Gubser_InitialProfile_ideal.dat` |
 | 4 | Monte Carlo Glauber | |
 | 5 | relativistic Sod shock tube | along $x$ |
 | 6 | implosion in a box | |
@@ -160,7 +159,7 @@ pixx pixy pixn piyy piyn pinn Pi Nbt nbtau nbx nby nbn muBT`.
 | 11 | $T^{\mu\nu}$ from `input/Tmunu.dat` | |
 | 12 | Gaussian profile | |
 | 13 | dynamical sources | reads `input/dynamical-source/Sources<n>.dat` for the first `numberOfSourceFiles` steps |
-| 14 | MUSIC comparison profile | reads `tests/MUSIC-test/musictest.dat` |
+| 14 | MUSIC comparison profile | reads `tests/validation/music/reference/musictest.dat` |
 | 15 | Bjorken flow | uniform $\mathcal{E}_0$, $n_0$ |
 | 16 | (1+1)D longitudinal expansion | double-Gaussian baryon density on a constant background |
 | 17 | 3D Glauber from thickness functions $T_A$, $T_B$ | as MUSIC `Initial_profile = 11`, see below |
