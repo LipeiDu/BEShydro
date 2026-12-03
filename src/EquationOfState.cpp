@@ -428,17 +428,19 @@ PRECISION dPdRhob(PRECISION e, PRECISION rhob){
         delta_rhob = 0.2;
     
     // here inputs and outputs units should in fm
+    // p is even in rhob (charge conjugation), so dp/drhob is odd: evaluate at |rhob|, restore the sign
+    PRECISION n = fabs(rhob);
     PRECISION rhobp, rhobm, pp, pm, p0;
-    rhobp = (rhob + 0.1 * delta_rhob);
-    rhobm = (rhob - 0.1 * delta_rhob);
+    rhobp = (n + 0.1 * delta_rhob);
+    rhobm = (n - 0.1 * delta_rhob);
     
     pp = primaryVariablesEOS(e, rhobp, EOState->Pressure);
     if(rhobm>=0){
         pm = primaryVariablesEOS(e, rhobm, EOState->Pressure);
-        return (pp-pm)/(rhobp - rhobm);
+        return copysign(1.0, rhob) * (pp-pm)/(rhobp - rhobm);
     }else{
-        p0 = primaryVariablesEOS(e, rhob, EOState->Pressure);
-        return (pp-p0)/(rhobp - rhob);
+        p0 = primaryVariablesEOS(e, n, EOState->Pressure);
+        return copysign(1.0, rhob) * (pp-p0)/(rhobp - n);
     }
 }
 
@@ -471,12 +473,13 @@ PRECISION dPdE(PRECISION e, PRECISION rhob) {
     ep = (e0 + 0.1 * delta_e)/HBARC;
     em = (e0 - 0.1 * delta_e)/HBARC;
     
-    pp = primaryVariablesEOS(ep, rhob, EOState->Pressure);
+    PRECISION n = fabs(rhob);                  // p is even in rhob (charge conjugation)
+    pp = primaryVariablesEOS(ep, n, EOState->Pressure);
     if(em>=0){
-        pm = primaryVariablesEOS(em, rhob, EOState->Pressure);
+        pm = primaryVariablesEOS(em, n, EOState->Pressure);
         return (pp-pm)/(ep - em);
     }else{
-        p0 = primaryVariablesEOS(e, rhob, EOState->Pressure);
+        p0 = primaryVariablesEOS(e, n, EOState->Pressure);
         return (pp-p0)/(ep - e);
     }
 }

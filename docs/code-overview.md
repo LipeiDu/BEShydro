@@ -75,7 +75,8 @@ reconstructed states. If a reconstructed state has no physical solution (typical
 dilute edge), that interface falls back to first order, and if even the cell averages have none, the
 cell's own primary variables are used. As in MUSIC (`Reconst`), a cell with
 $T^{\tau\tau} - \pi^{\tau\tau} < 10^{-10}$ fm$^{-4}$ is vacuum ($\mathcal{E} = 10^{-10}$ fm$^{-4}$, $n = 0$, at rest),
-and a cell without physical solution keeps its previous $\mathcal{E}$, $n$, $u^\mu$. At the end of the
+and a cell without physical solution (including a non-finite pressure, temperature or $u^\mu$) keeps its
+previous $\mathcal{E}$, $n$, $u^\mu$; the regulator sets non-finite dissipative currents to zero. At the end of the
 run the log reports how often these safety nets fired, split by the energy density of the cell (dilute,
 $\mathcal{E} <$ `diluteEnergyDensityGeV`; intermediate, below the freeze-out energy density; dense). In a
 3D heavy-ion run they fire often, but in the nearly empty cells around the fireball: for a coarse Au+Au

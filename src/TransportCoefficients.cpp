@@ -56,7 +56,10 @@ PRECISION baryonDiffusionCoefficientKinetic(PRECISION Cb, PRECISION T, PRECISION
 	printf("kappaB is nan. e=%4e,\t rhob=%4e,\t mub_over_T=%4e,\t T=%4e. \n",e,rhob, alphaB, T);
 	return 0.0;
     }
-    return Cb/T * rhob * (0.3333333 * HyCotangent - rhob*T/(e+p));
+    // the kinetic-theory expression turns negative where n T/(e+p) > coth(mu_B/T)/3 (dilute cells with n beyond
+    // the range of the EOS table); kappa_B < 0 would mean anti-diffusion, forbidden by the second law, and makes
+    // n^mu grow exponentially
+    return fmax(0.0, Cb/T * rhob * (0.3333333 * HyCotangent - rhob*T/(e+p)));
 }
 
 // test coefficients: kappa_B = cB n / mu_B to compare with MUSIC; with the massless

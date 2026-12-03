@@ -268,6 +268,9 @@ int getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, PR
     *alphaB = chemicalPotentialOverT(*e, *rhob);
     if (isnan(*alphaB)) *alphaB = 0.0;
 
+    // a non-finite pressure, temperature or flow velocity is a failed recovery as well
+    if (!isfinite(*p) || !isfinite(*T) || !isfinite(*ut) || !isfinite(*ux) || !isfinite(*uy) || !isfinite(*un)) return 1;
+
     *seq = equilibriumEntropy(*e, *rhob, *p, *T, *alphaB);
     
     return 0;

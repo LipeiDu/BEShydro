@@ -9,6 +9,7 @@
 #include <math.h>
 
 #include "../include/DynamicalVariables.h"
+#include "../include/PrimaryVariables.h"
 
 /**************************************************************************************************************************************************/
 // regulation of dissipative currents
@@ -26,11 +27,14 @@ const PRECISION rmax_pi = 1.0;
 const PRECISION rmax_Pi = 1.0;
 const PRECISION rmax_n = 1.0;
 
+long nonFiniteCurrentCells[DENSITY_CLASSES] = {0, 0, 0};
+
 //#define Regulation_OLD
 
 void regulateDissipativeCurrents(PRECISION t, const CONSERVED_VARIABLES * const __restrict__ currrentVars, const PRECISION * const __restrict__ e, const PRECISION * const __restrict__ p, const PRECISION * const __restrict__ rhob, const FLUID_VELOCITY * const __restrict__ u, int ncx, int ncy, int ncz) {
 
-#pragma omp parallel for collapse(3) schedule(dynamic, 64)
+    long nonFiniteDilute = 0, nonFiniteIntermediate = 0, nonFiniteDense = 0;
+#pragma omp parallel for collapse(3) schedule(dynamic, 64) reduction(+:nonFiniteDilute,nonFiniteIntermediate,nonFiniteDense)
     
     for(int k = 2; k < ncz-2; ++k) {
         for(int j = 2; j < ncy-2; ++j) {
@@ -64,11 +68,9 @@ void regulateDissipativeCurrents(PRECISION t, const CONSERVED_VARIABLES * const 
                 
                 PRECISION pipi = pitt*pitt-2*pitx*pitx-2*pity*pity+pixx*pixx+2*pixy*pixy+piyy*piyy-2*pitn*pitn*t2+2*pixn*pixn*t2+2*piyn*piyn*t2+pinn*pinn*t2*t2;
                 PRECISION spipi = sqrt(fabs(pipi));
-                if(isnan(spipi)) printf("found spipi Nan\n");
                 
                 PRECISION nbnb = nbt*nbt - nbx*nbx - nby*nby - nbn*nbn*t2;
                 PRECISION snbnb = sqrt(fabs(nbnb));
-                if(isnan(snbnb)) printf("found snbnb Nan\n");
 
                 PRECISION facpi = 1.0;
                 PRECISION facPi = 1.0;
@@ -88,34 +90,46 @@ void regulateDissipativeCurrents(PRECISION t, const CONSERVED_VARIABLES * const 
                 PRECISION r_n = 1/factorBaryon * snbnb/normBaryon;
                 
                 if(r_pi>rmax_pi) facpi = rmax_pi/r_pi;
-                if(isnan(facpi))   printf("found facpi Nan\n");
-                
                 if(r_Pi>rmax_Pi) facPi = rmax_Pi/r_Pi;
-                if(isnan(facPi))   printf("found facPi Nan\n");
-                
                 if(r_n>rmax_n) facn = rmax_n/r_n;
-                if(isnan(facn))   printf("found facn Nan\n");
+
+                // non-finite currents (or regulation factors) cannot be regulated: they are set to zero and
+                // counted, see the safety-net summary at the end of the run
+                bool bad = false;
+                if (!isfinite(spipi) || !isfinite(facpi)) { facpi = 0; bad = true; }
+                if (!isfinite(Pi) || !isfinite(facPi))    { facPi = 0; bad = true; }
+                if (!isfinite(snbnb) || !isfinite(facn))  { facn = 0; bad = true; }
+                if (bad) {
+                    switch (energyDensityClass(e[s])) {
+                        case DENSITY_DILUTE:       ++nonFiniteDilute; break;
+                        case DENSITY_INTERMEDIATE: ++nonFiniteIntermediate; break;
+                        default:                   ++nonFiniteDense;
+                    }
+                }
                 
                 //===================================================
                 // regulating dissipative components
                 //===================================================
                 
-                currrentVars->pitt[s] *= facpi;
-                currrentVars->pitx[s] *= facpi;
-                currrentVars->pity[s] *= facpi;
-                currrentVars->pitn[s] *= facpi;
-                currrentVars->pixx[s] *= facpi;
-                currrentVars->pixy[s] *= facpi;
-                currrentVars->pixn[s] *= facpi;
-                currrentVars->piyy[s] *= facpi;
-                currrentVars->piyn[s] *= facpi;
-                currrentVars->pinn[s] *= facpi;
-                currrentVars->Pi[s] *= facPi;
-                currrentVars->nbt[s] *= facn;
-                currrentVars->nbx[s] *= facn;
-                currrentVars->nby[s] *= facn;
-                currrentVars->nbn[s] *= facn;
+                currrentVars->pitt[s] = facpi == 0 ? 0 : currrentVars->pitt[s] * facpi;
+                currrentVars->pitx[s] = facpi == 0 ? 0 : currrentVars->pitx[s] * facpi;
+                currrentVars->pity[s] = facpi == 0 ? 0 : currrentVars->pity[s] * facpi;
+                currrentVars->pitn[s] = facpi == 0 ? 0 : currrentVars->pitn[s] * facpi;
+                currrentVars->pixx[s] = facpi == 0 ? 0 : currrentVars->pixx[s] * facpi;
+                currrentVars->pixy[s] = facpi == 0 ? 0 : currrentVars->pixy[s] * facpi;
+                currrentVars->pixn[s] = facpi == 0 ? 0 : currrentVars->pixn[s] * facpi;
+                currrentVars->piyy[s] = facpi == 0 ? 0 : currrentVars->piyy[s] * facpi;
+                currrentVars->piyn[s] = facpi == 0 ? 0 : currrentVars->piyn[s] * facpi;
+                currrentVars->pinn[s] = facpi == 0 ? 0 : currrentVars->pinn[s] * facpi;
+                currrentVars->Pi[s] = facPi == 0 ? 0 : currrentVars->Pi[s] * facPi;
+                currrentVars->nbt[s] = facn == 0 ? 0 : currrentVars->nbt[s] * facn;
+                currrentVars->nbx[s] = facn == 0 ? 0 : currrentVars->nbx[s] * facn;
+                currrentVars->nby[s] = facn == 0 ? 0 : currrentVars->nby[s] * facn;
+                currrentVars->nbn[s] = facn == 0 ? 0 : currrentVars->nbn[s] * facn;
             }
         }
     }
+    nonFiniteCurrentCells[DENSITY_DILUTE] += nonFiniteDilute;
+    nonFiniteCurrentCells[DENSITY_INTERMEDIATE] += nonFiniteIntermediate;
+    nonFiniteCurrentCells[DENSITY_DENSE] += nonFiniteDense;
 }
