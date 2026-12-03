@@ -63,8 +63,8 @@ the nearest interior cell (outflow boundaries).
 
 1. **Predictor.** `eulerStepKernelSource` (local source terms, including the relaxation equations) and
    `eulerStepKernelX/Y/Z` (KT fluxes plus gradient terms of the dissipative currents) give `qS = q + Δτ·L(q)`.
-2. `setInferredVariablesKernel(qS)`: root solver for $\mathcal{E}$, $n$, $u^\mu$; then
-   `regulateDissipativeCurrents` and `setGhostCells`.
+2. `setInferredVariablesKernel(qS)`: in dilute cells $n^\mu$ is first switched off (see below); then the
+   root solver for $\mathcal{E}$, $n$, $u^\mu$, `regulateDissipativeCurrents` and `setGhostCells`.
 3. **Corrector.** The same kernels evaluated on `qS`, then `convexCombinationEulerStepKernel` forms
    `Q = (q + qS + Δτ·L(qS))/2`, followed again by the root solver, regulation and ghost cells.
 
@@ -77,6 +77,23 @@ $T^{\tau\tau} - \pi^{\tau\tau} < 10^{-10}$ fm$^{-4}$ is vacuum ($\mathcal{E} = 1
 and a cell without physical solution keeps its previous $\mathcal{E}$, $n$, $u^\mu$. The numbers of
 fallbacks, vacuum cells and kept cells are printed at the end of the run; in well-resolved regions they
 should be zero.
+
+The root solver finds $|\vec v|$ from $v = M/(M^0 + \mathcal{P}(\mathcal{E}, n) + \Pi)$ with
+$\mathcal{E} = M^0 - v M$, $n = N^0\sqrt{1 - v^2}$. The root lies in $[0, M/M^0]$; Newton steps that leave
+this bracket are replaced by bisection, so the solve converges in at most 100 iterations. For
+$v > 0.56$ it switches to $u^\tau$ as the unknown, with the bracketed $v$ as fallback.
+
+$n = (N^\tau - n^\tau)/u^\tau$ uses the diffusion current before `regulateDissipativeCurrents` has acted
+on it. In dilute cells this lets $n$, hence $\mu_B/T$ and its gradients, and hence $n^\mu$ grow from one
+stage to the next without bound. Therefore $n^\mu$ is multiplied by a smooth factor that goes from 0 at
+$T^{\tau\tau} - \pi^{\tau\tau} = 0$ to 1 well above `diluteEnergyDensityGeV` (default 0.05 GeV/fm$^3$,
+width a fifth of it) before the root solver is called.
+
+At the edges of the fireball, nearly empty cells can be driven to ultra-relativistic velocities; their
+energy in the lab frame grows like $\mathcal{E} (u^\tau)^2$ and, at the forward/backward corners of a 3D
+fireball, this ran away to $10^4$ GeV/fm$^3$. Therefore, where $\mathcal{E}$ is below
+`diluteEnergyDensityGeV` after the root solver, $u^\tau$ is capped at `diluteMaxLorentzFactor` (keeping the
+direction of $\vec u$), and $T^{\tau\mu}$, $N^\tau$ of the cell are recomputed from $(\mathcal{E}, n, u^\mu)$.
 
 ## Making changes
 

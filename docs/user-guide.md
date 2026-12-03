@@ -118,6 +118,8 @@ $\tau_\Pi = (\zeta/s)/[15(1/3-c_s^2)^2 T]$, $\lambda_{\Pi\pi} = 8(1/3-c_s^2)/5$.
 
 | key | meaning | default |
 |---|---|---|
+| `diluteEnergyDensityGeV` | dilute cells [GeV/fm$^3$]: $n^\mu$ is switched off smoothly where $T^{\tau\tau} - \pi^{\tau\tau}$ is below this, and $u^\tau$ is capped where $\mathcal{E}$ is below it (stabilizes dilute edges; `0.0` disables both) | 0.05 |
+| `diluteMaxLorentzFactor` | the cap on $u^\tau$ in dilute cells | 10 |
 | `cB` | $C_B$ in $\tau_n = C_B/T$ and in the kinetic-theory $\kappa_B$ | 0.2 |
 | `kappaType` | $\kappa_B$: `0` kinetic theory, `1` holographic table, `2` AdS/CFT, `3` zero (no Navier-Stokes force), `4` test ($C_B n/\mu_B$; 3/16 with the Boltzmann EOS) | 1 |
 | `baryonRelaxationTimeType` | `0`: $\tau_n = C_B/T$, `1`: $\tau_n = 9/(4n)$ | 0 |
@@ -233,8 +235,11 @@ columns $x$, $y$, $\eta_s$, $\mu_B$, $T$.
 For (2+1)D grids the $\eta_s$ and $d\Sigma_\eta$ columns are 0.
 
 The surface is searched on hypercubes of `freezeoutEveryNSteps` time steps and `freezeoutCellStepX`
-× `freezeoutCellStepX` × `freezeoutCellStepEta` cells; the fluid variables are interpolated
-multilinearly to each element's centroid. Only two time slices of this coarse grid are kept in memory
+× `freezeoutCellStepX` × `freezeoutCellStepEta` cells. Each element has $\mathcal{E}$ =
+`freezeoutEnergyDensityGeV`; $n$ is interpolated multilinearly to its centroid, and $u^\mu$,
+$\pi^{\mu\nu}$, $\Pi$, $n^\mu$ multilinearly with the corners also weighted by their energy density, so
+that nearly empty corners (whose flow velocity is not meaningful) do not contribute; $u^\tau$ is then
+fixed by $u^\mu u_\mu = 1$. Only two time slices of this coarse grid are kept in memory
 (21 variables each). Hypercubes of 10 time steps give the same $\int d\Sigma_\mu u^\mu$ and
 $\int d\Sigma_\mu u^\mu \mathcal{E}$ as single-step ones to 0.1 % in the regression cases, with
 about a tenth of the elements. The file does not depend on the number of threads. If the run hits

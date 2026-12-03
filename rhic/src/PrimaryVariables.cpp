@@ -16,11 +16,13 @@
 #include "../include/EquationOfState.h"
 #include "../include/Physics.h"
 
-#define MAX_ITERS 1000
-#define VACUUM_ENERGY_DENSITY 1e-10   // [fm^-4], as abs_err in MUSIC
+#define MAX_ITERS 100
+#define VACUUM_ENERGY_DENSITY 1e-10
+#define HBARC_GEV_FM 0.197326938   // [fm^-4], as abs_err in MUSIC
 
 long vacuumCells = 0;     // cells set to vacuum
 long revertedCells = 0;   // cells without solution, kept at their previous values
+long cappedCells = 0;     // dilute cells whose u^tau was capped
 
 /**************************************************************************************************************************************************/
 // calculate v, u^tau or energy density, Newton method
@@ -51,33 +53,41 @@ PRECISION energyDensityFromConservedVariables2(PRECISION ePrev, PRECISION M0, PR
     return NAN; // not converged
 }
 
-// designed for the case with baryon evolution
+// designed for the case with baryon evolution: |v| from f(v) = v - Ms/(M0 + p(e, n) + Pi) = 0 with
+// e = M0 - v Ms, n = N0 sqrt(1 - v^2). The root is bracketed by [0, Ms/M0] when p + Pi >= 0: Newton
+// steps that leave the bracket are replaced by bisection, so the solver always converges. Returns NAN
+// if no bracket exists (p + Pi < 0 at the upper end) and plain Newton does not converge.
 PRECISION velocityFromConservedVariables(PRECISION M0, PRECISION Ms, PRECISION Pi, PRECISION N0, PRECISION vPrev) {
 
-    PRECISION v0 = vPrev;
-    PRECISION e0 = M0 - v0*Ms;
-    PRECISION rhob0 = N0*sqrt(1-v0*v0);
-    PRECISION alpha = 1;
-    
-    for(int j = 0; j < MAX_ITERS; ++j) {
-        PRECISION p    = equilibriumPressure(e0, rhob0);
-        PRECISION dp_de  = dPdE(e0, rhob0);
-        PRECISION dp_drhob = dPdRhob(e0, rhob0);
-        
-        PRECISION f = v0 - Ms / (M0 + p + Pi);
-        PRECISION fp = 1 - Ms /(M0 + p + Pi)/(M0 + p + Pi) * ( Ms * dp_de + N0 * dp_drhob * v0 / sqrt(1-v0*v0));
-        PRECISION v = v0 - alpha*f/fp;
+    if (Ms <= 0) return 0;
 
-        if(fabs(v - v0) <=  0.001 * fabs(v)) return v;
-        
+    auto fAndDerivative = [&](PRECISION v, PRECISION &fp) {
+        PRECISION g    = sqrt(1 - v*v);
+        PRECISION e0   = M0 - v*Ms;
+        PRECISION n0   = N0*g;
+        PRECISION A    = M0 + equilibriumPressure(e0, n0) + Pi;
+        fp = 1 - Ms/(A*A) * (Ms*dPdE(e0, n0) + N0*dPdRhob(e0, n0)*v/g);
+        return v - Ms/A;
+    };
+
+    PRECISION lo = 0, hi = Ms/M0, fp;
+    bool bracketed = (fAndDerivative(hi, fp) >= 0);
+
+    PRECISION v0 = vPrev;
+    if (!(v0 >= lo && v0 <= hi)) v0 = 0.5*(lo + hi);
+
+    for (int j = 0; j < MAX_ITERS; ++j) {
+        PRECISION f = fAndDerivative(v0, fp);
+        if (bracketed) {
+            if (f < 0) lo = v0; else hi = v0;
+        }
+        PRECISION v = v0 - f/fp;
+        if (bracketed && !(v > lo && v < hi)) v = 0.5*(lo + hi);   // also catches NaN
+        if (fabs(v - v0) <= 0.001*fabs(v) || (bracketed && hi - lo <= 1e-12*hi)) return v;
         v0 = v;
-        e0 = M0 - v0*Ms;
-        rhob0 = N0*sqrt(1-v0*v0);
-        
-        if(j == floor(0.4 * MAX_ITERS)) alpha = 0.9;//In case the root solver oscillates back and forth forever
+        if (!bracketed && !(v0 >= 0 && v0 < 1)) return NAN;
     }
-    
-    return NAN; // not converged
+    return bracketed ? 0.5*(lo + hi) : NAN;
 }
 
 // designed for the case with baryon evolution
@@ -106,6 +116,7 @@ PRECISION utauFromConservedVariables(PRECISION M0, PRECISION Ms, PRECISION Pi, P
         PRECISION fp  = 1 - 0.5 * dp_du0 * (1 - mpsum / epsum) / sqrt(mpsum * epsum);
         
         PRECISION u = u0 - alpha*f/fp;
+        if (!(u >= 1)) u = 0.5*(u0 + 1);   // stay in the physical range u^tau >= 1 (also catches NaN)
         
         if(fabs(u - u0) <=  0.001 * fabs(u)) return u;
         
@@ -226,7 +237,9 @@ int getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, PR
     else
     {
 
+        // large velocities: u^tau is better conditioned; the bracketed v is the fallback
         u0 = utauFromConservedVariables(M0, Ms, Pi, N0, utPrev);
+        if (!(u0 >= 1) && v0 >= 0 && v0 < 1) u0 = 1/sqrt(1 - v0*v0);
         
         
         *e    = M0 - Ms * sqrt(1 - 1/(u0*u0));
@@ -254,11 +267,20 @@ int getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, PR
 }
 
 
+// smooth switch from 0 at E = 0 to 1 for E >> cutoff (width cutoff/5), E and cutoff in GeV/fm^3
+static inline PRECISION dilutenessFactor(PRECISION E, PRECISION cutoff) {
+    if (cutoff <= 0) return 1;
+    PRECISION w  = 0.2 * cutoff;
+    PRECISION f0 = 1/(exp(cutoff/w) + 1);
+    PRECISION f  = (1/(exp(-(E - cutoff)/w) + 1) - f0) / (1 - f0);
+    return fmin(1.0, fmax(0.0, f));
+}
+
 /**************************************************************************************************************************************************/
 // kernel for setting primary variables
 /**************************************************************************************************************************************************/
 
-void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, const FLUID_VELOCITY * const __restrict__ uPrev, FLUID_VELOCITY * const __restrict__ u, PRECISION t, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq) {
+void setInferredVariablesKernel(CONSERVED_VARIABLES * const __restrict__ q, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, const FLUID_VELOCITY * const __restrict__ uPrev, FLUID_VELOCITY * const __restrict__ u, PRECISION t, void * latticeParams, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ T, PRECISION * const __restrict__ seq) {
     
     struct LatticeParameters * lattice = (struct LatticeParameters *) latticeParams;
     
@@ -267,8 +289,10 @@ void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q
     ncy = lattice->numComputationalLatticePointsY;
     ncz = lattice->numComputationalLatticePointsRapidity;
     
-#pragma omp parallel for collapse(3)
-    
+    long vacuum = 0, reverted = 0, capped = 0;
+    const PRECISION utMax = physics.diluteMaxLorentzFactor;
+    const PRECISION eDilute = physics.diluteEnergyDensityGeV / HBARC_GEV_FM;
+#pragma omp parallel for collapse(3) schedule(dynamic, 64) reduction(+:vacuum,reverted,capped)
     for(int k = 2; k < ncz-2; ++k) {
         for(int j = 2; j < ncy-2; ++j) {
             for(int i = 2; i < ncx-2; ++i) {
@@ -302,6 +326,17 @@ void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q
                 q_s[NUMBER_CONSERVED_VARIABLES+3] = q->nby[s];
                 q_s[NUMBER_CONSERVED_VARIABLES+4] = q->nbn[s];
             
+                // switch the baryon diffusion current off in dilute cells before the primary variables are
+                // inferred: n = (N^tau - n^tau)/u^tau would otherwise take an unregulated n^tau, giving large
+                // mu_B/T, whose gradients drive n^mu further (an instability at the dilute edge)
+                if (physics.baryonDiffusion) {
+                    PRECISION f = dilutenessFactor((q_s[0] - q_s[4]) * HBARC_GEV_FM, physics.diluteEnergyDensityGeV);
+                    if (f < 1) {
+                        for (int m = 1; m <= 4; ++m) q_s[NUMBER_CONSERVED_VARIABLES+m] *= f;
+                        q->nbt[s] *= f; q->nbx[s] *= f; q->nby[s] *= f; q->nbn[s] *= f;
+                    }
+                }
+
                 // old flow velocity
                 PRECISION ut_s = uPrev->ut[s];
                 
@@ -314,13 +349,9 @@ void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q
                 // as MUSIC (Reconst): a cell with T^{tau tau} below VACUUM_ENERGY_DENSITY is vacuum
                 // (e = VACUUM_ENERGY_DENSITY, n = 0, fluid at rest); a cell without physical solution
                 // keeps e, n and u^mu of the previous stage
-                if (q_s[0] - q_s[4] < VACUUM_ENERGY_DENSITY) {
-                    #pragma omp atomic
-                    ++vacuumCells;
-                }
+                if (q_s[0] - q_s[4] < VACUUM_ENERGY_DENSITY) ++vacuum;
                 if (getInferredVariables(t,q_s,e[s],&_e,&_p,ut_s,&_ut,&_ux,&_uy,&_un,rhob[s],&_rhob,&_T,&_alphaB,&_seq) != 0) {
-                    #pragma omp atomic
-                    ++revertedCells;
+                    ++reverted;
                     _e = e[s];
                     _rhob = fmax(0.0, rhob[s]);
                     _ut = uPrev->ut[s]; _ux = uPrev->ux[s]; _uy = uPrev->uy[s]; _un = uPrev->un[s];
@@ -330,6 +361,21 @@ void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q
                     _seq = equilibriumEntropy(_e, _rhob, _p, _T, _alphaB);
                 }
                 
+                // dilute cells: cap u^tau (their energy in the lab frame grows like e u_tau^2 and the
+                // scheme is not reliable for ultra-relativistic, nearly empty cells); T^{tau mu} and N^tau
+                // are recomputed so that the conserved variables stay consistent with (e, n, u)
+                if (utMax > 1 && _e < eDilute && _ut > utMax) {
+                    ++capped;
+                    PRECISION k = sqrt((utMax*utMax - 1)/(_ut*_ut - 1));
+                    _ux *= k; _uy *= k; _un *= k; _ut = utMax;
+                    PRECISION P = _p + q->Pi[s];
+                    q->ttt[s] = Ttt(_e, P, _ut, q->pitt[s]);
+                    q->ttx[s] = Ttx(_e, P, _ut, _ux, q->pitx[s]);
+                    q->tty[s] = Tty(_e, P, _ut, _uy, q->pity[s]);
+                    q->ttn[s] = Ttn(_e, P, _ut, _un, q->pitn[s]);
+                    if (physics.baryon) q->Nbt[s] = Nbt(_rhob, _ut, q->nbt[s]);
+                }
+
                 //**************************************************************************
                 // pass the updated value to external arries
                 //**************************************************************************
@@ -349,6 +395,9 @@ void setInferredVariablesKernel(const CONSERVED_VARIABLES * const __restrict__ q
             }
         }
     }
+    vacuumCells += vacuum;
+    revertedCells += reverted;
+    cappedCells += capped;
 }
 
 

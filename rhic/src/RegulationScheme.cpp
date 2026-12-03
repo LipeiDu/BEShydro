@@ -30,7 +30,7 @@ const PRECISION rmax_n = 1.0;
 
 void regulateDissipativeCurrents(PRECISION t, const CONSERVED_VARIABLES * const __restrict__ currrentVars, const PRECISION * const __restrict__ e, const PRECISION * const __restrict__ p, const PRECISION * const __restrict__ rhob, const FLUID_VELOCITY * const __restrict__ u, int ncx, int ncy, int ncz) {
 
-#pragma omp parallel for collapse(3)
+#pragma omp parallel for collapse(3) schedule(dynamic, 64)
     
     for(int k = 2; k < ncz-2; ++k) {
         for(int j = 2; j < ncy-2; ++j) {

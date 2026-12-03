@@ -117,6 +117,8 @@ void loadPhysicsOptions(config_t *cfg, const char *configDirectory)
 	getDoubleProperty(cfg, "tau_nw", &physics.tau_nw, 0.0);
 	getIntegerProperty(cfg, "baryonRelaxationTimeType", &physics.baryonRelaxationTimeType, 0);
 
+	getDoubleProperty(cfg, "diluteEnergyDensityGeV", &physics.diluteEnergyDensityGeV, 0.05);
+	getDoubleProperty(cfg, "diluteMaxLorentzFactor", &physics.diluteMaxLorentzFactor, 10.0);
 	getIntegerProperty(cfg, "outputEveryNSteps", &physics.outputEveryNSteps, 100);
 	getIntegerProperty(cfg, "freezeoutEveryNSteps", &physics.freezeoutEveryNSteps, 10);
 	getIntegerProperty(cfg, "freezeoutCellStepX", &physics.freezeoutCellStepX, 1);

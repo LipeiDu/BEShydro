@@ -164,6 +164,8 @@ PRECISION InferredPrimaryVariable(PRECISION e, PRECISION rhob, PRECISION e_start
     PRECISION e1, e2, rhob1, rhob2;
     PRECISION Q11, Q12, Q21, Q22;
     
+    if (!(e >= e_start) || !(rhob >= 0)) return NAN;   // also catches NaN: never index outside the table
+
     m = floor((e-e_start)/d_e);
     n = floor(rhob/d_rhob);
     
@@ -197,6 +199,8 @@ static PRECISION primaryVariablesEOS(PRECISION e, PRECISION rhob, const PRECISIO
     
     PRECISION e0 = e*HBARC;
     PRECISION rhob0 = rhob;
+    if (!(e0 >= 0) || !(rhob0 >= 0)) return NAN;      // negative or NaN input: no table lookup
+    if (e0 > 2209.35) e0 = 2209.35;                    // beyond the table: its last row
     
     if((0<=e0) && (e0<0.0036))
     {
@@ -254,6 +258,8 @@ static PRECISION primaryVariablesConformalEOS(PRECISION e, PRECISION rhob, const
     
     PRECISION e0 = e*HBARC;
     PRECISION rhob0 = rhob;
+    if (!(e0 >= 0) || !(rhob0 >= 0)) return NAN;      // negative or NaN input: no table lookup
+    if (e0 > 2209.35) e0 = 2209.35;                    // beyond the table: its last row
     
     if((0<=e0) && (e0<0.0036))
     {

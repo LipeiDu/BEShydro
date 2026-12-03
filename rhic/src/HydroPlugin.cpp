@@ -246,6 +246,8 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   printf("Freeze-out surface: %ld elements\n", freezeout.elements);
   if (vacuumCells > 0 || revertedCells > 0)
     printf("Primary variables: %ld cell updates set to vacuum, %ld without solution kept at previous values.\n", vacuumCells, revertedCells);
+  if (cappedCells > 0)
+    printf("Dilute cells (e < %g GeV/fm^3): u^tau capped at %g in %ld cell updates.\n", physics.diluteEnergyDensityGeV, physics.diluteMaxLorentzFactor, cappedCells);
   if (fluxFirstOrderFallbacks > 0)
     printf("Kurganov-Tadmor flux fell back to first order at %ld interfaces (unphysical reconstructed states).\n", fluxFirstOrderFallbacks);
     

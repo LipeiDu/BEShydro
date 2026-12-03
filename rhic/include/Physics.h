@@ -29,6 +29,9 @@ struct PhysicsOptions
 	bool bulk;             // Pi
 	bool baryon;           // net baryon current N^mu (needs an EOS with baryon density)
 	bool baryonDiffusion;  // baryon diffusion current n^mu (requires baryon)
+	double diluteEnergyDensityGeV; // dilute cells [GeV/fm^3]: n^mu switched off smoothly below this T^{tau tau} - pi^{tau tau},
+	                               // u^tau capped at diluteMaxLorentzFactor below this e
+	double diluteMaxLorentzFactor;
 
 	bool dissipative;      // derived: shear || bulk || baryonDiffusion
 

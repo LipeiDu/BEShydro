@@ -136,16 +136,20 @@ void FreezeOutFinder::find(double tauCurr)
                         double f[4];
                         for (int m = 0; m < 4; ++m)
                             f[m] = (m < dim) ? cor.get_centroid_elem(i, m)/spacing[m] : 0.0;
-                        // multilinear interpolation to the centroid
-                        auto interp = [&](int var) {
-                            double r = 0;
+                        // multilinear interpolation to the centroid; with energyWeighted, the corners are
+                        // also weighted by their energy density, so that nearly empty corners (whose flow
+                        // velocity and currents are not meaningful) do not contribute
+                        auto interp = [&](int var, bool energyWeighted) {
+                            double r = 0, norm = 0;
                             for (int a = 0; a < 2; ++a) for (int b = 0; b < 2; ++b)
                             for (int c = 0; c < 2; ++c) for (int d = 0; d < (dim == 4 ? 2 : 1); ++d) {
                                 double w = (a ? f[0] : 1 - f[0])*(b ? f[1] : 1 - f[1])*(c ? f[2] : 1 - f[2]);
                                 if (dim == 4) w *= (d ? f[3] : 1 - f[3]);
+                                if (energyWeighted) w *= fmax(val(4, a, b, c, d), 0.0);
                                 r += w*val(var, a, b, c, d);
+                                norm += w;
                             }
-                            return r;
+                            return (norm > 0) ? r/norm : 0.0;
                         };
 
                         double tau = tauPrev + cor.get_centroid_elem(i, 0);
@@ -153,18 +157,22 @@ void FreezeOutFinder::find(double tauCurr)
                         double y = (jc*sx - (ny - 1)/2.0)*dy + cor.get_centroid_elem(i, 2);
                         double eta = (dim == 4) ? (kc*sz - (nz - 1)/2.0)*dz + cor.get_centroid_elem(i, 3) : 0.0;
 
-                        double ed = interp(4), nb = interp(16);
+                        // the element lies on the e = eF surface; e and n_B are interpolated linearly
+                        double ed = eF, nb = interp(16, false);
+                        double ux = interp(1, true), uy = interp(2, true), un = interp(3, true);
+                        double ut = sqrt(1 + ux*ux + uy*uy + tau*tau*un*un);   // normalized u^mu
+                        double uvec[4] = {ut, ux, uy, un};
                         double Tl = effectiveTemperature(ed, nb);
                         double muB = chemicalPotentialOverT(ed, nb)*Tl;
 
                         out << std::setw(15) << tau << std::setw(15) << x << std::setw(15) << y << std::setw(15) << eta;
                         for (int m = 0; m < 4; ++m)    // covariant normal d^3sigma_mu times tau (Milne Jacobian)
                             out << std::setw(15) << ((m < dim) ? tau*cor.get_normal_elem(i, m) : 0.0);
-                        for (int var = 0; var < 4; ++var) out << std::setw(15) << interp(var);
+                        for (int m = 0; m < 4; ++m) out << std::setw(15) << uvec[m];
                         out << std::setw(15) << ed << std::setw(15) << Tl << std::setw(15) << equilibriumPressure(ed, nb);
-                        for (int var = 5; var < 16; ++var) out << std::setw(15) << interp(var);
+                        for (int var = 5; var < 16; ++var) out << std::setw(15) << interp(var, true);
                         out << std::setw(15) << muB << std::setw(15) << nb;
-                        for (int var = 17; var < 21; ++var) out << std::setw(15) << interp(var);
+                        for (int var = 17; var < 21; ++var) out << std::setw(15) << interp(var, true);
                         out << '\n';
                         ++found;
                     }
