@@ -72,6 +72,24 @@ void outputDynamicalQuantities(double t, const char *outputDir, void * latticePa
 /**************************************************************************************************************************************************/
 // the main structure of the hydrodynamic code
 /**************************************************************************************************************************************************/
+// Summary of the safety nets of the primary-variable recovery and the KT flux, split by the energy
+// density of the cell. They are expected to fire only in dilute cells; a warning is printed if they
+// fire in cells above the freeze-out energy density.
+static void printSafetyNetSummary(double freezeoutEnergyDensityGeV) {
+  const long *r = revertedCells, *f = fluxFirstOrderFallbacks;
+  if (vacuumCells > 0)
+    printf("Primary variables: %ld cell updates set to vacuum.\n", vacuumCells);
+  if (r[0] + r[1] + r[2] + f[0] + f[1] + f[2] + cappedCells == 0) return;
+  printf("Safety nets, by cell energy density [GeV/fm^3]:   e < %g | %g <= e < eF = %g | e >= eF\n",
+         physics.diluteEnergyDensityGeV, physics.diluteEnergyDensityGeV, freezeoutEnergyDensityGeV);
+  printf("  no solution, previous values kept (cell updates): %ld | %ld | %ld\n", r[0], r[1], r[2]);
+  printf("  first-order Kurganov-Tadmor flux (interfaces):    %ld | %ld | %ld\n", f[0], f[1], f[2]);
+  if (cappedCells > 0)
+    printf("  u^tau capped at %g (dilute cell updates):          %ld\n", physics.diluteMaxLorentzFactor, cappedCells);
+  if (r[2] + f[2] > 0)
+    printf("WARNING: safety nets fired in cells above the freeze-out energy density; the surface may be affected.\n");
+}
+
 void run(void * latticeParams, void * initCondParams, void * hydroParams, const char *rootDirectory, const char *outputDir)
 {
     
@@ -111,6 +129,7 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   printf("Grid size = %d x %d x %d\n", nx, ny, nz);
   printf("spatial resolution = (%.3f, %.3f, %.3f)\n", lattice->latticeSpacingX, lattice->latticeSpacingY, lattice->latticeSpacingRapidity);
   printf("freezeout energy density eF = %.3f [fm^-4]\n", freezeoutEnergyDensity);
+  freezeoutEnergyDensityDiagnostics = freezeoutEnergyDensity;
 
   //************************************************************************************\
   //* Allocation and reading in tables
@@ -244,12 +263,7 @@ void run(void * latticeParams, void * initCondParams, void * hydroParams, const 
   }
   printf("Average time/step: %.3f ms\n",totalTime/((double)nsteps));
   printf("Freeze-out surface: %ld elements\n", freezeout.elements);
-  if (vacuumCells > 0 || revertedCells > 0)
-    printf("Primary variables: %ld cell updates set to vacuum, %ld without solution kept at previous values.\n", vacuumCells, revertedCells);
-  if (cappedCells > 0)
-    printf("Dilute cells (e < %g GeV/fm^3): u^tau capped at %g in %ld cell updates.\n", physics.diluteEnergyDensityGeV, physics.diluteMaxLorentzFactor, cappedCells);
-  if (fluxFirstOrderFallbacks > 0)
-    printf("Kurganov-Tadmor flux fell back to first order at %ld interfaces (unphysical reconstructed states).\n", fluxFirstOrderFallbacks);
+  printSafetyNetSummary(freezeoutEnergyDensityGeV);
     
   //************************************************************************************\
   //* Deallocate memory

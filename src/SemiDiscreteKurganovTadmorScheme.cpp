@@ -119,7 +119,7 @@ PRECISION localPropagationSpeed(PRECISION utr, PRECISION uxr, PRECISION uyr, PRE
 // The conserved variables are extrapolated to the interface with the generalized minmod limiter.
 // If an extrapolated state has no physical solution (e.g. |T^{tau i}| > T^{tau tau} next to a
 // steep, dilute edge) the scheme falls back to first order (cell-average values) at that interface.
-long fluxFirstOrderFallbacks = 0;
+long fluxFirstOrderFallbacks[3] = {0, 0, 0};
 
 void flux(const PRECISION * const __restrict__ data, PRECISION * const __restrict__ result, int forward,
 		PRECISION (* const spectralRadius)(PRECISION ut, PRECISION ux, PRECISION uy, PRECISION un),
@@ -149,8 +149,9 @@ void flux(const PRECISION * const __restrict__ data, PRECISION * const __restric
 
 	if (statusR != 0 || statusL != 0) {
 		// first-order fallback: cell averages on either side of the interface
+		const int c = energyDensityClass(ePrev);
 		#pragma omp atomic
-		++fluxFirstOrderFallbacks;
+		++fluxFirstOrderFallbacks[c];
 		for (unsigned int n = 0; n < NUMBER_ALL_EVOLVING_VARIABLES; ++n) {
 			const PRECISION *d = data + 5 * n;
 			qR[n] = forward ? d[3] : d[2];

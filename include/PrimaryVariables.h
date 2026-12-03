@@ -9,9 +9,15 @@
 
 #include "../include/DynamicalVariables.h"
 
-extern long vacuumCells;     // number of cell updates set to vacuum
-extern long revertedCells;   // number of cell updates without solution (previous values kept)
-extern long cappedCells;     // number of dilute cell updates with u^tau capped
+// Safety-net counters. Events are classified by the energy density e [fm^-4] of the cell:
+// dilute (e < diluteEnergyDensityGeV), intermediate (below the freeze-out energy density) and dense.
+enum { DENSITY_DILUTE, DENSITY_INTERMEDIATE, DENSITY_DENSE, DENSITY_CLASSES };
+extern double freezeoutEnergyDensityDiagnostics;  // [fm^-4], set by run()
+int energyDensityClass(PRECISION e);
+
+extern long vacuumCells;                     // number of cell updates set to vacuum
+extern long revertedCells[DENSITY_CLASSES];  // number of cell updates without solution (previous values kept)
+extern long cappedCells;                     // number of dilute cell updates with u^tau capped
 
 // returns 0 on success, non-zero if no physical solution exists
 int getInferredVariables(PRECISION t, const PRECISION * const __restrict__ q, PRECISION ePrev, PRECISION * const __restrict__ e, PRECISION * const __restrict__ p, PRECISION utPrev, PRECISION * const __restrict__ ut, PRECISION * const __restrict__ ux, PRECISION * const __restrict__ uy, PRECISION * const __restrict__ un, PRECISION rhobPrev, PRECISION * const __restrict__ rhob, PRECISION * const __restrict__ T, PRECISION * const __restrict__ alphaB, PRECISION * const __restrict__ seq);

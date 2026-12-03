@@ -53,7 +53,12 @@ threads is set with `OMP_NUM_THREADS`; results do not depend on it.
 A run stops after `numProperTimePoints` steps or once all cells have dropped below the freeze-out
 energy density; the log then ends with "All cells have dropped below freezeout energy density" or
 "Step limit reached before all cells dropped below the freezeout energy density". Progress lines
-(every `outputEveryNSteps` steps) appear in the log as they are written.
+(every `outputEveryNSteps` steps) appear in the log as they are written. At the end, the log summarizes the
+numerical safety nets (cells without a physical solution that keep their previous values, first-order
+Kurganov-Tadmor fluxes, capped $u^\tau$), split into dilute cells, cells below the freeze-out energy
+density and cells above it; in heavy-ion runs they fire often in the nearly empty cells around the fireball,
+which is harmless, and a warning is printed if they fire above the freeze-out energy density (see the
+[code overview](code-overview.md)).
 
 ## Configuration
 

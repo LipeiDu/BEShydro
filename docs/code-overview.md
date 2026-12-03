@@ -75,9 +75,15 @@ reconstructed states. If a reconstructed state has no physical solution (typical
 dilute edge), that interface falls back to first order, and if even the cell averages have none, the
 cell's own primary variables are used. As in MUSIC (`Reconst`), a cell with
 $T^{\tau\tau} - \pi^{\tau\tau} < 10^{-10}$ fm$^{-4}$ is vacuum ($\mathcal{E} = 10^{-10}$ fm$^{-4}$, $n = 0$, at rest),
-and a cell without physical solution keeps its previous $\mathcal{E}$, $n$, $u^\mu$. The numbers of
-fallbacks, vacuum cells and kept cells are printed at the end of the run; in well-resolved regions they
-should be zero.
+and a cell without physical solution keeps its previous $\mathcal{E}$, $n$, $u^\mu$. At the end of the
+run the log reports how often these safety nets fired, split by the energy density of the cell (dilute,
+$\mathcal{E} <$ `diluteEnergyDensityGeV`; intermediate, below the freeze-out energy density; dense). In a
+3D heavy-ion run they fire often, but in the nearly empty cells around the fireball: for a coarse Au+Au
+run at 19.6 GeV about 8% of the cell updates keep their previous values and 10% of the interface fluxes are
+first order, more than 99.9% of them in dilute cells and none above the freeze-out energy density.
+Recomputing $T^{\tau\mu}$ of kept cells, scaling the reconstruction towards the cell average, or adding
+the sound speed to the KT propagation speed did not reduce these numbers and left the surface unchanged.
+Events in dense cells print a warning; they mean the run is under-resolved or unstable.
 
 The root solver finds $|\vec v|$ from $v = M/(M^0 + \mathcal{P}(\mathcal{E}, n) + \Pi)$ with
 $\mathcal{E} = M^0 - v M$, $n = N^0\sqrt{1 - v^2}$. The root lies in $[0, M/M^0]$; Newton steps that leave

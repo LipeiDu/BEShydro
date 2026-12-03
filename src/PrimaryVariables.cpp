@@ -20,9 +20,16 @@
 #define VACUUM_ENERGY_DENSITY 1e-10
 #define HBARC_GEV_FM 0.197326938   // [fm^-4], as abs_err in MUSIC
 
-long vacuumCells = 0;     // cells set to vacuum
-long revertedCells = 0;   // cells without solution, kept at their previous values
-long cappedCells = 0;     // dilute cells whose u^tau was capped
+long vacuumCells = 0;                                 // cells set to vacuum
+long revertedCells[DENSITY_CLASSES] = {0, 0, 0};      // cells without solution, kept at their previous values
+long cappedCells = 0;                                 // dilute cells whose u^tau was capped
+double freezeoutEnergyDensityDiagnostics = 0;
+
+int energyDensityClass(PRECISION e) {
+    if (e < physics.diluteEnergyDensityGeV / HBARC_GEV_FM) return DENSITY_DILUTE;
+    if (e < freezeoutEnergyDensityDiagnostics) return DENSITY_INTERMEDIATE;
+    return DENSITY_DENSE;
+}
 
 /**************************************************************************************************************************************************/
 // calculate v, u^tau or energy density, Newton method
@@ -289,10 +296,10 @@ void setInferredVariablesKernel(CONSERVED_VARIABLES * const __restrict__ q, PREC
     ncy = lattice->numComputationalLatticePointsY;
     ncz = lattice->numComputationalLatticePointsRapidity;
     
-    long vacuum = 0, reverted = 0, capped = 0;
+    long vacuum = 0, revertedDilute = 0, revertedIntermediate = 0, revertedDense = 0, capped = 0;
     const PRECISION utMax = physics.diluteMaxLorentzFactor;
     const PRECISION eDilute = physics.diluteEnergyDensityGeV / HBARC_GEV_FM;
-#pragma omp parallel for collapse(3) schedule(dynamic, 64) reduction(+:vacuum,reverted,capped)
+#pragma omp parallel for collapse(3) schedule(dynamic, 64) reduction(+:vacuum,revertedDilute,revertedIntermediate,revertedDense,capped)
     for(int k = 2; k < ncz-2; ++k) {
         for(int j = 2; j < ncy-2; ++j) {
             for(int i = 2; i < ncx-2; ++i) {
@@ -351,7 +358,11 @@ void setInferredVariablesKernel(CONSERVED_VARIABLES * const __restrict__ q, PREC
                 // keeps e, n and u^mu of the previous stage
                 if (q_s[0] - q_s[4] < VACUUM_ENERGY_DENSITY) ++vacuum;
                 if (getInferredVariables(t,q_s,e[s],&_e,&_p,ut_s,&_ut,&_ux,&_uy,&_un,rhob[s],&_rhob,&_T,&_alphaB,&_seq) != 0) {
-                    ++reverted;
+                    switch (energyDensityClass(e[s])) {
+                        case DENSITY_DILUTE:       ++revertedDilute; break;
+                        case DENSITY_INTERMEDIATE: ++revertedIntermediate; break;
+                        default:                   ++revertedDense;
+                    }
                     _e = e[s];
                     _rhob = fmax(0.0, rhob[s]);
                     _ut = uPrev->ut[s]; _ux = uPrev->ux[s]; _uy = uPrev->uy[s]; _un = uPrev->un[s];
@@ -396,7 +407,9 @@ void setInferredVariablesKernel(CONSERVED_VARIABLES * const __restrict__ q, PREC
         }
     }
     vacuumCells += vacuum;
-    revertedCells += reverted;
+    revertedCells[DENSITY_DILUTE] += revertedDilute;
+    revertedCells[DENSITY_INTERMEDIATE] += revertedIntermediate;
+    revertedCells[DENSITY_DENSE] += revertedDense;
     cappedCells += capped;
 }
 
